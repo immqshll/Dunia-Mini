@@ -12,6 +12,10 @@ Perbuatan orang pilihan bisa menjadi ajaran. Tiap desa menafsirkannya sendiri, d
 
 Setelah besi masih ada delapan penemuan: roda, tulisan, perahu layar, mesin cetak, mesiu, ilmu kedokteran, mesin uap, dan listrik. Satu orang hanya sanggup mengingat sebagian ilmu, jadi ilmu yang jarang dipakai bisa mati bersama pemiliknya, kecuali sempat ditulis. Desa berdagang, bersekutu, membuka tambang, merusak tanahnya, menulis hukum, dan membentuk kebiasaan menurut pengalamannya sendiri.
 
+## Rak dunia
+
+Sampai enam dunia tersimpan di perangkat (IndexedDB, basis data `dunia-mini`): kunci `rak` berisi daftarnya, dan `dunia:<nomor>` berisi dunianya. Simpanan lama di kunci `utama` dipindahkan ke rak dalam satu transaksi. Satu dunia bisa diekspor menjadi berkas `.json` dan diimpor lagi. Di halaman Claude, ekspor memakai izin `downloads`; di tempat lain memakai unduhan biasa.
+
 ## Kisah dan suasana
 
 Sebelum melepas manusia, kamu bisa mengatur watak mereka, dan watak itu menurun ke semua keturunannya. Kejadian besar bisa menjadi legenda setelah saksinya meninggal, lalu berubah sedikit demi sedikit setiap diceritakan ulang. Tempat istimewa ditemukan oleh orang yang berkelana, atau lahir dari sejarah: makam, reruntuhan, dan bekas medan perang.

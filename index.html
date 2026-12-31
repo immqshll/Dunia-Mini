@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dunia Mini</title>
-<meta name="claude:search" content="Dunia Mini adalah game simulasi dewa 2D bergaya piksel dalam bahasa Indonesia, mirip WorldBox. Pemain melukis alam, melepas 20 manusia, memberi anugerah kepada satu orang pilihan, lalu menyaksikan keluarga, pekerjaan, desa, penemuan, perang, dan kerajaan lahir sendiri selama ribuan tahun dari zaman batu sampai modern, lengkap dengan musim, doa, dagang, wabah, hukum, legenda, putar ulang sejarah, dan musik.">
+<meta name="claude:search" content="Dunia Mini adalah game simulasi dewa 2D bergaya piksel dalam bahasa Indonesia, mirip WorldBox. Pemain melukis alam, melepas 20 manusia, memberi anugerah kepada satu orang pilihan, lalu menyaksikan keluarga, pekerjaan, desa, penemuan, perang, dan kerajaan lahir sendiri selama ribuan tahun dari zaman batu sampai modern, lengkap dengan musim, doa, dagang, wabah, hukum, legenda, putar ulang sejarah, dan musik. Sampai enam dunia bisa disimpan di rak.">
 <meta name="theme-color" content="#2b1d16">
 <style>
 :root{
@@ -90,6 +90,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:22px;border-radius:0;backg
 .ukur b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .kisah{border-left:4px solid var(--tanah3);margin:0 0 0 6px;padding:2px 0 10px 14px}.kisah b{display:block;color:var(--padi);font-size:14px}
 .watak{display:grid;grid-template-columns:1fr;gap:0}.watak .geser{grid-template-columns:104px 1fr 104px}
+.dunia{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;background:var(--tanah);clip-path:var(--sudut);padding:10px;margin-bottom:8px;align-items:center}
+.dunia img,.dunia .kosong{width:96px;height:96px;image-rendering:pixelated;background:var(--tanah3);display:block}
+.dunia b{display:block;font-size:17px;overflow-wrap:anywhere}.dunia span{display:block;line-height:1.35}.dunia .baris{grid-column:1/-1}
+.isian{display:block;font-size:14px;color:var(--pudar)}.isian input{display:block;width:100%;min-height:44px;margin-top:4px;font:inherit;font-size:16px;color:var(--tulang);background:var(--tanah);border:0;padding:0 12px;-webkit-user-select:text;user-select:text}
 .tombol{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap}.tombol>button{flex:1 1 120px}
 .kj{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:2px solid var(--tanah3);cursor:pointer;align-items:start}
 .kj:first-child{border-top:0}
@@ -278,7 +282,7 @@ const CONFIG = {
 
   anugerah: { ilhamTemu: 55, ilhamTradisi: 1.2, umurPanjang: 120, mahir: 3, temuKarya: 26 },
 
-  waktu: { detikPerTahun: { lambat: 60, sedang: 3, cepat: 0.25 }, jedaSela: 15, simpanTiap: 30, maksFavorit: 24 },
+  waktu: { detikPerTahun: { lambat: 60, sedang: 3, cepat: 0.25 }, jedaSela: 15, simpanTiap: 30, maksFavorit: 24, maksDunia: 6 },
 
   // Sifat turunan: tiap sifat biasanya mirip salah satu orang tua, kadang muncul sendiri.
   turunan: { peluang: 0.72, mirip: 0.92, goyang: 10, sebaran: 24 },
@@ -2708,6 +2712,48 @@ function sistemKisah(w) {
 }
 
 /* =====================================================================
+   BERKAS: mengubah satu dunia menjadi teks dan sebaliknya, untuk ekspor dan impor.
+   JSON biasa tidak cukup: dunia memuat Map, larik angka, dan benda yang dipakai bersama
+   (satu peristiwa bisa diingat banyak orang). Yang dipakai bersama ditandai $i dan dirujuk dengan $r.
+   ===================================================================== */
+const LARIK = { Uint8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array };
+const keBase64 = b => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
+const dariBase64 = t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+function keTeks(akar) {
+  const kali = new Map(), nomor = new Map(); let n = 0;
+  const hitung = v => {
+    if (!v || typeof v !== 'object') return; const c = kali.get(v) || 0; kali.set(v, c + 1); if (c || ArrayBuffer.isView(v)) return;
+    if (v instanceof Map) for (const [k, x] of v) { hitung(k); hitung(x); } else if (Array.isArray(v)) v.forEach(hitung); else for (const k in v) hitung(v[k]);
+  };
+  const tulis = v => {
+    if (v === undefined) return { $u: 1 }; if (typeof v === 'number' && !Number.isFinite(v)) return { $n: String(v) }; if (!v || typeof v !== 'object') return v;
+    if (nomor.has(v)) return { $r: nomor.get(v) }; let h; const id = kali.get(v) > 1 ? ++n : 0; if (id) nomor.set(v, id);
+    if (ArrayBuffer.isView(v)) h = { $t: v.constructor.name, $b: keBase64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    else if (v instanceof Map) h = { $m: [...v].map(([k, x]) => [tulis(k), tulis(x)]) };
+    else if (Array.isArray(v)) { const a = v.map(tulis); if (!id) return a; h = { $a: a }; }
+    else { h = {}; for (const k in v) h[k] = tulis(v[k]); }
+    if (id) h.$i = id; return h;
+  };
+  hitung(akar); return JSON.stringify(tulis(akar));
+}
+function dariTeks(teks) {
+  const kenal = new Map(), baca = v => {
+    if (!v || typeof v !== 'object') return v; if (Array.isArray(v)) return v.map(baca);
+    if ('$u' in v) return undefined; if ('$n' in v) return Number(v.$n); if ('$r' in v) { if (!kenal.has(v.$r)) throw new Error('rujukan putus'); return kenal.get(v.$r); }
+    const daftar = h => { if (v.$i) kenal.set(v.$i, h); return h; };
+    if ('$t' in v) { const A = Object.prototype.hasOwnProperty.call(LARIK, v.$t) && LARIK[v.$t]; if (!A) throw new Error('jenis larik tidak dikenal'); return daftar(new A(dariBase64(v.$b).buffer)); }
+    if ('$m' in v) { const m = daftar(new Map()); for (const [k, x] of v.$m) m.set(baca(k), baca(x)); return m; }
+    if ('$a' in v) { const a = daftar([]); for (const x of v.$a) a.push(baca(x)); return a; }
+    const h = daftar({}); for (const k of Object.keys(v)) if (k !== '$i' && k !== '__proto__') h[k] = baca(v[k]); return h;
+  };
+  return baca(JSON.parse(teks));
+}
+const sidikTeks = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+// Nama dunia dibuat dari benihnya saja, supaya tidak memakai angka acak simulasi.
+const DUNIA_AWAL = 'Aru Bena Cala Daru Gema Kala Lingga Maru Nala Ome Pala Ranu Sela Tara Ula Wira'.split(' '), DUNIA_AKHIR = 'loka tala ndra maya wana gara sari ntara buana siwa mbara laya'.split(' ');
+const namaDunia = benih => { const n = Math.abs(Math.imul(benih | 0, 2654435761 | 0)); return DUNIA_AWAL[n % 16] + DUNIA_AKHIR[(n >>> 5) % 12]; };
+
+/* =====================================================================
    BENCANA, KEPUNAHAN, DAN LANGKAH WAKTU
    ===================================================================== */
 const daftarDesa = ds => ds.length === 1 ? '{d:' + ds[0].id + '}' : ds.slice(0, -1).map(d => '{d:' + d.id + '}').join(', ') + ' dan {d:' + ds[ds.length - 1].id + '}';
@@ -2827,7 +2873,7 @@ return {
   buatDunia, hitungTurunan, lukis, aturIklim, kosongkan, buatAlamAcak, langkahAlam, jumlahHewan, nilaiTempat,
   CONFIG_SIFAT: SIFAT, NAMA_SIFAT, HITUNG, SEBAB_MATI, PENEMUAN, NAMA_ZAMAN, ANUGERAH, JENIS_ANUGERAH, AKSI,
   lepaskanManusia, langkah, beriAnugerah, ringkasanPilihan, dataOrang, namaDari, namaDesa, namaKerajaan, polos, kejadian, umur, sifatKini, bobotPengaruh, kerajaanDari,
-  kelompok, kerabatDekat, penemuanTerdekat, kejadianTempat: j => !TEMPAT[j].cari, aturWatak, kataWatak, NAMA_WATAK, TEMPAT, JENIS_LEGENDA, namaTempat, namaLegenda, teksLegenda, telusuriAkibat, keturunan, HUKUM, BUDAYA, JENIS_TAMBANG, BARANG, jalurDesa, sekutuDari, orangTahu, adaDiPustaka, terjangkau, MIMPI, DOA, PERTANDA, temaDoa: (w, p) => { const k = kelompok(p); return k ? temaDoa(w, p, k) : ['', 0]; }, artiAjaran, namaAliran, jauhAjaran, isiUntuk, peluangTolak, alasanTolak, bolehMemilih, tawarkanAnugerah, cabutAnugerah, terimaWarisan, bolehBermimpi, kirimMimpi, PEKERJAAN, JENIS_KERJA, namaKerja, musimKini, duniaTropis, kelDesa: id => kelDesa.get(id), kapasitasDesa, nilaiHubungan, leluhurPilihan, kemas, bongkar, sidik, petakDarat, puncakTuan,
+  keTeks, dariTeks, keBase64, dariBase64, sidikTeks, namaDunia, susunKelompok, kelompok, kerabatDekat, penemuanTerdekat, kejadianTempat: j => !TEMPAT[j].cari, aturWatak, kataWatak, NAMA_WATAK, TEMPAT, JENIS_LEGENDA, namaTempat, namaLegenda, teksLegenda, telusuriAkibat, keturunan, HUKUM, BUDAYA, JENIS_TAMBANG, BARANG, jalurDesa, sekutuDari, orangTahu, adaDiPustaka, terjangkau, MIMPI, DOA, PERTANDA, temaDoa: (w, p) => { const k = kelompok(p); return k ? temaDoa(w, p, k) : ['', 0]; }, artiAjaran, namaAliran, jauhAjaran, isiUntuk, peluangTolak, alasanTolak, bolehMemilih, tawarkanAnugerah, cabutAnugerah, terimaWarisan, bolehBermimpi, kirimMimpi, PEKERJAAN, JENIS_KERJA, namaKerja, musimKini, duniaTropis, kelDesa: id => kelDesa.get(id), kapasitasDesa, nilaiHubungan, leluhurPilihan, kemas, bongkar, sidik, petakDarat, puncakTuan,
 };
 })();
 </script>
@@ -2913,6 +2959,7 @@ const PETA_IKON = {
   makam: ['............','.....yy.....','....aaaa....','...aaaaaa...','...aattaa...','...attttaA..','...aattaaA..','...aaaaaaA..','...aaaaaaA..','.gaaaaaaaaAg','gg.gggggg.gg','............'],
   reruntuhan: ['............','.aa.........','.aA......a..','.aA.....aaA.','.aA.....aaA.','.aA..aa.aaA.','.aA..aA.aaA.','.aAA.aA.aaA.','.aaA.aAaaaAA','gaaAgaaaAaAg','.g.gg..gg.g.','............'],
   medan: ['............','..w......w..','..w......w..','..w..n...w..','.NNN.n..NNN.','..n..n...n..','..n.aaa..n..','..n.a.a..n..','..n.aaa..n..','gRgggggggngg','.gg.rg.gR.g.','............'],
+  rak: ['............','nnnnnnnnnnnn','n.bbb..ggg.n','n.bgb..gyg.n','n.bbb..ggg.n','NNNNNNNNNNNN','n.sss..rrr.n','n.sgs..ror.n','n.sss..rrr.n','NNNNNNNNNNNN','n..........n','............'],
   tempat: ['............','....rrrr....','...rrrrrr...','..rrwwwwrr..','..rrwwwwrr..','..rrwwwwrr..','...rrrrrr...','....rrrr....','.....rr.....','.....rr.....','...AA..AA...','............'],
   putar: ['............','...tttttt...','..tt....tt..','.tt......t..','.t..w.......','.t..ww....t.','.t..www..ttt','.t..ww..tttt','.tt.w....tt.','..tt....tt..','...tttttt...','............'],
   musik: ['............','.....yyyyyy.','.....yyyyyy.','.....y....y.','.....y....y.','.....y....y.','.....y....y.','...yyy..yyy.','..yyyy.yyyy.','..yyyy.yyyy.','...yy...yy..','............'],
@@ -3406,7 +3453,19 @@ function gambarRiak(jam) {
     const f = Math.sin(jam * 0.9 + r); if (f > 0.4) { k.fillRect(x + (r & 7) * u, y + 0.5, 3 * u, u); if (f > 0.8) k.fillRect(x + (r & 7) * u + 3 * u, y + 0.5 - u, 2 * u, u); }
   }
 }
-return { PX, pasang, pindai, segarkan, gambar, ukur, kam, keLayar, keDunia, perbesar, rapikan, lihat, batalLihat, aturMusim, aturPolos, perbaruiJalan, rute, lapisan, layar, hb,
+// Gambar kecil seluruh dunia untuk rak. Hanya memakai data mentah, jadi berlaku untuk simpanan versi berapa pun.
+function gambarKecil(w) {
+  const c = Gambar.kanvas(L, T), x = c.getContext('2d'), im = x.createImageData(L, T), b = new Uint32Array(im.data.buffer), darat = i => i >= 0 && i < N && w.dasar[i];
+  for (let i = 0; i < N; i++) {
+    const tx = i % L, ty = (i - tx) / L, r = hb(tx, ty); let h;
+    if (!w.dasar[i]) h = (darat(i - 1) || darat(i + 1) || darat(i - L) || darat(i + L)) ? W.dangkal[0] : darat(i - 3) || darat(i + 3) || darat(i - L * 3) || darat(i + L * 3) ? W.tengah[0] : W.dalam[0];
+    else if (w.dasar[i] === DASAR.GUNUNG) h = r < 60 ? W.batuGelap : r > 200 ? W.salju : W.batu[r & 1]; else if (w.sungai[i]) h = W.sungai[0];
+    else { const s = w.suhu + (ty / T - 0.5) * CONFIG.iklim.bedaLintang; h = w.hutan[i] > 0.4 ? (s < 34 ? POHON.dingin : s < 66 ? POHON.sedang : POHON.tropis)[r & 1] : LAHAN_WARNA[s < 16 ? LAHAN.SALJU : s < 31 ? LAHAN.TUNDRA : w.hujan < 28 ? LAHAN.GURUN : w.hujan < 45 && s > 48 ? LAHAN.SABANA : LAHAN.PADANG][r % 3]; }
+    b[i] = h;
+  }
+  x.putImageData(im, 0, 0); if (w.desa) for (const d of w.desa.values()) { x.fillStyle = '#2b1d16'; x.fillRect(d.x - 2, d.y - 2, 5, 5); x.fillStyle = '#fff7e6'; x.fillRect(d.x - 1, d.y - 1, 3, 3); } return c.toDataURL('image/png');
+}
+return { gambarKecil, PX, pasang, pindai, segarkan, gambar, ukur, kam, keLayar, keDunia, perbesar, rapikan, lihat, batalLihat, aturMusim, aturPolos, perbaruiJalan, rute, lapisan, layar, hb,
   ukuran: () => ({ lw, lt, dpr }) };
 })();
 
@@ -3735,7 +3794,7 @@ function el(tag, sifat, ...isi) {
   for (const c of isi.flat(4)) if (c != null && c !== false) e.append(c);
   return e;
 }
-const main = { watakBuka: false, w: null, alat: 'daratan', kuas: 2, modal: 'lukis', tempat: null, iklimBuka: false, urung: [], laju: 'jeda', lajuDulu: null, kabarKe: 0, selaTerakhir: -1e9, kabar: null, punahDitampilkan: false };
+const main = { disentuh: false, watakBuka: false, w: null, alat: 'daratan', kuas: 2, modal: 'lukis', tempat: null, iklimBuka: false, urung: [], laju: 'jeda', lajuDulu: null, kabarKe: 0, selaTerakhir: -1e9, kabar: null, punahDitampilkan: false };
 const atas = $('#atas'), bawah = $('#bawah');
 const benihBaru = () => (Math.random() * 2147483647) | 0;
 const tahun = t => Math.floor(Math.max(0, t) / Sim.TAHUN) + 1;
@@ -3753,7 +3812,7 @@ const ALAT = [['daratan', 'Daratan'], ['laut', 'Laut'], ['gunung', 'Gunung'], ['
 const kataSuhu = v => v < 20 ? 'Beku' : v < 40 ? 'Dingin' : v < 65 ? 'Sedang' : v < 82 ? 'Hangat' : 'Panas';
 const kataHujan = v => v < 20 ? 'Gersang' : v < 42 ? 'Kering' : v < 68 ? 'Cukup' : v < 85 ? 'Basah' : 'Lebat';
 function simpanUrung() {
-  const w = main.w; main.urung.push({ dasar: w.dasar.slice(), sungai: w.sungai.slice(), hutanLukis: w.hutanLukis.slice(), hutan: w.hutan.slice(), semak: w.semak.slice() });
+  main.disentuh = true; const w = main.w; main.urung.push({ dasar: w.dasar.slice(), sungai: w.sungai.slice(), hutanLukis: w.hutanLukis.slice(), hutan: w.hutan.slice(), semak: w.semak.slice() });
   if (main.urung.length > 14) main.urung.shift();
 }
 function pakaiUrung(diam) {
@@ -3761,7 +3820,7 @@ function pakaiUrung(diam) {
   for (const n in u) main.w[n].set(u[n]); Sim.hitungTurunan(main.w); Peta.pindai(true);
 }
 function gambarAtasCipta() {
-  atas.replaceChildren(el('div', { id: 'papan' }, Gambar.judul('DUNIA MINI', 2.5), el('div', { kelas: 'ket' }, main.modal === 'lukis' ? 'Bentuk alamnya. Setelah manusia muncul, alam terkunci.' : 'Ketuk daratan tempat manusia pertama akan muncul.')));
+  atas.replaceChildren(el('div', { id: 'papan' }, Gambar.judul('DUNIA MINI', 2.5), el('div', { kelas: 'ket' }, main.modal === 'lukis' ? 'Bentuk alamnya. Setelah manusia muncul, alam terkunci.' : 'Ketuk daratan tempat manusia pertama akan muncul.')), el('button', { 'aria-label': 'Rak dunia', onclick: () => buka('rak', undefined, true) }, ikon('rak', 32)));
 }
 function gambarBilahCipta() {
   const w = main.w;
@@ -3769,7 +3828,7 @@ function gambarBilahCipta() {
     const n = main.tempat ? Sim.nilaiTempat(w, main.tempat.x, main.tempat.y) : null;
     const G = CONFIG.watak.tingkat, NW = Sim.NAMA_WATAK, kataW = (i, v) => v ? (Math.abs(v) > 1 ? 'sangat ' : 'cukup ') + NW[i][v > 0 ? 1 : 0] : 'biasa', ringkas = () => Sim.kataWatak(w.watak) || 'biasa', tw = el('button', { kelas: 'datar', 'aria-expanded': String(main.watakBuka), onclick: () => { main.watakBuka = !main.watakBuka; segarkan(); } }, ikon('orang', 20), el('span', null, 'Watak mereka: ' + ringkas()));
     bilahEl.replaceChildren(
-      ...(main.watakBuka ? [el('div', { kelas: 'watak' }, Sim.NAMA_SIFAT.map((s, i) => { const o = el('output', null, kataW(i, w.watak[i])); return el('label', { kelas: 'geser' }, el('span', null, s), el('input', { type: 'range', min: -G, max: G, step: 1, value: w.watak[i], 'aria-label': s, 'aria-valuetext': kataW(i, w.watak[i]), oninput: e => { Sim.aturWatak(w, i, +e.target.value); o.textContent = kataW(i, w.watak[i]); e.target.setAttribute('aria-valuetext', o.textContent); tw.lastChild.textContent = 'Watak mereka: ' + ringkas(); } }), o); })), el('div', { kelas: 'ket', gaya: 'text-align:center;font-size:14px;color:var(--pudar)' }, 'Watak ini menurun ke semua keturunan mereka. Setelah dilepas, tidak bisa diubah.')] : [el('div', { gaya: 'text-align:center;min-height:24px;padding:2px 6px' }, n ? n.kata : 'Dekat sungai dan tanah subur biasanya lebih aman.')]), tw,
+      ...(main.watakBuka ? [el('div', { kelas: 'watak' }, Sim.NAMA_SIFAT.map((s, i) => { const o = el('output', null, kataW(i, w.watak[i])); return el('label', { kelas: 'geser' }, el('span', null, s), el('input', { type: 'range', min: -G, max: G, step: 1, value: w.watak[i], 'aria-label': s, 'aria-valuetext': kataW(i, w.watak[i]), oninput: e => { main.disentuh = true; Sim.aturWatak(w, i, +e.target.value); o.textContent = kataW(i, w.watak[i]); e.target.setAttribute('aria-valuetext', o.textContent); tw.lastChild.textContent = 'Watak mereka: ' + ringkas(); } }), o); })), el('div', { kelas: 'ket', gaya: 'text-align:center;font-size:14px;color:var(--pudar)' }, 'Watak ini menurun ke semua keturunan mereka. Setelah dilepas, tidak bisa diubah.')] : [el('div', { gaya: 'text-align:center;min-height:24px;padding:2px 6px' }, n ? n.kata : 'Dekat sungai dan tanah subur biasanya lebih aman.')]), tw,
       el('div', { kelas: 'baris' },
         el('button', { onclick: () => { main.modal = 'lukis'; main.tempat = null; segarkan(); } }, 'Kembali melukis'),
         el('button', { kelas: 'utama', disabled: !(n && n.boleh), onclick: lepaskan }, 'Lepaskan 20 manusia')));
@@ -3781,8 +3840,8 @@ function gambarBilahCipta() {
   };
   const bagian = [];
   if (main.iklimBuka) bagian.push(
-    penggeser('Suhu', w.suhu, kataSuhu, 'linear-gradient(90deg,#dce9ee,#7fbf52 50%,#f2c14e 75%,#d94a3a)', v => { Sim.aturIklim(w, v, w.hujan); }),
-    penggeser('Curah hujan', w.hujan, kataHujan, 'linear-gradient(90deg,#e3c47c,#7fbf52 55%,#2f7fb0)', v => { Sim.aturIklim(w, w.suhu, v); }));
+    penggeser('Suhu', w.suhu, kataSuhu, 'linear-gradient(90deg,#dce9ee,#7fbf52 50%,#f2c14e 75%,#d94a3a)', v => { main.disentuh = true; Sim.aturIklim(w, v, w.hujan); }),
+    penggeser('Curah hujan', w.hujan, kataHujan, 'linear-gradient(90deg,#e3c47c,#7fbf52 55%,#2f7fb0)', v => { main.disentuh = true; Sim.aturIklim(w, w.suhu, v); }));
   bagian.push(el('div', { kelas: 'baris' }, ALAT.map(([k, n]) => el('button', { kelas: 'alat', 'aria-pressed': String(main.alat === k), onclick: () => { main.alat = k; segarkan(); } }, ikon(k, 24), n))));
   bagian.push(el('div', { kelas: 'baris' },
     el('button', { kelas: 'alat', 'aria-label': 'Ukuran kuas ' + (main.kuas * 2 + 1) + ' petak', onclick: () => { main.kuas = { 0: 1, 1: 2, 2: 4, 4: 7, 7: 0 }[main.kuas]; segarkan(); } }, titikKuas(), 'Kuas'),
@@ -3868,13 +3927,13 @@ const tumpuk = []; let tandaLembar = '', disentuh = 0;
 function buka(jenis, arg, baru) {
   if (baru) tumpuk.length = 0; const a = tumpuk[tumpuk.length - 1]; if (!a || a.jenis !== jenis || a.arg !== arg) tumpuk.push({ jenis, arg, gulir: 0 }); if (tumpuk.length > 40) tumpuk.shift(); gambarLembar(0);
 }
-function tutupLembar() { tumpuk.length = 0; lembarEl.hidden = true; bawah.classList.remove('adaLembar'); Hidup.pilih('', 0); Hidup.ikuti(0); Hidup.tutup(0); }
+function tutupLembar() { tumpuk.length = 0; lembarEl.hidden = true; bilahEl.hidden = false; bawah.classList.remove('adaLembar'); Hidup.pilih('', 0); Hidup.ikuti(0); Hidup.tutup(0); }
 function kembali() { tumpuk.pop(); if (tumpuk.length) gambarLembar(tumpuk[tumpuk.length - 1].gulir); else tutupLembar(); }
 function gambarLembar(gulir) {
   const a = tumpuk[tumpuk.length - 1]; if (!a) return; const h = LEMBAR[a.jenis](a.arg, a); if (!h) { kembali(); return; }
   const isi = el('div', { id: 'isi', tabindex: -1, onscroll: e => { a.gulir = e.target.scrollTop; disentuh = performance.now(); }, onpointerdown: () => { disentuh = performance.now() + 1200; }, onpointerup: () => { disentuh = performance.now(); } }, h.isi);
   lembarEl.replaceChildren(el('header', null, tumpuk.length > 1 ? el('button', { 'aria-label': 'Kembali', onclick: kembali }, ikon('urung', 24)) : null, h.ikon ? ikon(h.ikon, 24) : null, el('h2', null, h.judul), el('button', { 'aria-label': 'Tutup', onclick: tutupLembar }, ikon('tutup', 24))), isi);
-  lembarEl.hidden = false; bawah.classList.add('adaLembar'); isi.scrollTop = gulir || 0; tandaLembar = tanda(a) || '-'; Hidup.pilih(a.jenis === 'orang' || a.jenis === 'desa' || a.jenis === 'tempat' ? a.jenis : '', a.arg); Hidup.tutup(geserLihat() * 2);
+  lembarEl.hidden = false; bilahEl.hidden = main.w.fase === 'cipta'; bawah.classList.add('adaLembar'); isi.scrollTop = gulir || 0; tandaLembar = tanda(a) || '-'; Hidup.pilih(a.jenis === 'orang' || a.jenis === 'desa' || a.jenis === 'tempat' ? a.jenis : '', a.arg); Hidup.tutup(geserLihat() * 2);
 }
 // Lembar yang isinya berubah disegarkan, tetapi tidak saat sedang disentuh atau digulir.
 const tanda = a => a.jenis === 'orang' && !main.w.orang.has(a.arg) ? 'mati' : a.jenis === 'orang' ? 'orang' + main.w.langkah + Hidup.kegiatan(a.arg) : a.jenis === 'favorit' ? 'f' + Math.floor(main.w.langkah / 4) + main.w.favorit.length : a.jenis === 'desa' || a.jenis === 'desaSemua' ? a.jenis + main.w.langkah : a.jenis === 'riwayat' ? 'r' + main.w.kejadian.length : a.jenis === 'percaya' || a.jenis === 'pilihan' || a.jenis === 'aliran' ? 'p' + Math.floor(main.w.langkah / 4) : a.jenis === 'calon' ? 'c' + Math.floor(main.w.langkah / 8) : '';
@@ -4060,13 +4119,27 @@ const LEMBAR = {
       tawaranWarisan(), el('div', { kelas: 'tombol' }, Sim.bolehMemilih(w) ? el('button', { kelas: 'utama', onclick: () => buka('calon') }, 'Pilih penerus') : null, el('button', { onclick: () => buka('orang', r.id) }, 'Lihat profilnya'), el('button', { onclick: tutupLembar }, 'Nanti saja'))] };
   },
   punah() {
-    const w = main.w, h = w.kejadian.filter(e => e.pt === 3); return { judul: 'Manusia telah punah', ikon: 'mati', isi: [el('div', { kelas: 'angka' }, el('div', null, el('b', null, ribu(tahun(w.langkah))), 'tahun bertahan'), el('div', null, el('b', null, ribu(w.arsip.n - 1)), 'orang pernah hidup'), el('div', null, el('b', null, w.idDesa), 'desa pernah berdiri')), kartuKejadian(Sim.kejadian(w, w.evPunah)), el('div', { kelas: 'tombol' }, el('button', { kelas: 'utama', onclick: mulaiCiptaBaru }, 'Buat dunia baru'), el('button', { onclick: () => Putar.mulai(0) }, 'Putar ulang sejarahnya')), el('h3', null, 'Riwayat dunia ini'), h.slice(-80).map(e => kartuKejadian(e)), el('div', { kelas: 'tombol' }, el('button', { onclick: () => buka('riwayat') }, 'Buka riwayat lengkap'))] };
+    const w = main.w, h = w.kejadian.filter(e => e.pt === 3); return { judul: 'Manusia telah punah', ikon: 'mati', isi: [el('div', { kelas: 'angka' }, el('div', null, el('b', null, ribu(tahun(w.langkah))), 'tahun bertahan'), el('div', null, el('b', null, ribu(w.arsip.n - 1)), 'orang pernah hidup'), el('div', null, el('b', null, w.idDesa), 'desa pernah berdiri')), kartuKejadian(Sim.kejadian(w, w.evPunah)), el('div', { kelas: 'tombol' }, el('button', { kelas: 'utama', onclick: mulaiCiptaBaru }, 'Buat dunia baru'), el('button', { onclick: () => Putar.mulai(0) }, 'Putar ulang sejarahnya'), el('button', { onclick: () => buka('rak') }, 'Rak dunia')), el('h3', null, 'Riwayat dunia ini'), h.slice(-80).map(e => kartuKejadian(e)), el('div', { kelas: 'tombol' }, el('button', { onclick: () => buka('riwayat') }, 'Buka riwayat lengkap'))] };
   },
   /* ---------- Menu ---------- */
   menu() {
-    const w = main.w; return { judul: 'Menu', ikon: 'menu', isi: [el('p', null, Simpan.kata()), el('div', { kelas: 'tombol' }, el('button', { onclick: async () => { const ok = await Simpan.simpan(); pesan(ok ? 'Dunia tersimpan di perangkat ini.' : 'Dunia gagal disimpan. Game tetap bisa dimainkan.'); gambarLembar(0); } }, 'Simpan sekarang'), el('button', { kelas: 'bahaya', onclick: () => buka('baru') }, 'Buat dunia baru')), el('div', { kelas: 'tombol' }, el('button', { 'aria-pressed': String(!w.tanpaMalam), onclick: () => { w.tanpaMalam = !w.tanpaMalam; Hidup.aturSiangMalam(!w.tanpaMalam); gambarLembar(0); } }, w.tanpaMalam ? 'Siang dan malam: mati' : 'Siang dan malam: tampil'), tombolMusik(() => gambarLembar(tumpuk[tumpuk.length - 1].gulir))), geserMusik(), el('div', { kelas: 'tombol' }, el('button', { kelas: 'datar', onclick: () => Putar.mulai(0) }, ikon('putar', 20), 'Putar ulang'), el('button', { kelas: 'datar', onclick: () => buka('legendaSemua') }, ikon('legenda', 20), 'Legenda'), el('button', { kelas: 'datar', onclick: () => buka('tempatSemua') }, ikon('tempat', 20), 'Tempat'), el('button', { kelas: 'datar', onclick: () => buka('ilmu') }, ikon('ilmu', 20), 'Ilmu dunia')), el('h3', null, 'Cara bermain'), el('ul', { kelas: 'rapat' }, ['Alam sudah terkunci. Manusia bergerak dan memutuskan sendiri.', 'Ketuk orang untuk melihat keadaan dan alasannya. Ketuk desa untuk melihat isinya.', 'Beri satu anugerah kepada satu orang. Ia bisa menolak, dan kamu bisa mencabutnya. Penerusnya baru bisa dipilih setelah ia meninggal.', 'Perbuatan orang pilihan bisa menjadi ajaran. Ajaran bergeser makna dan pecah menjadi aliran selama berabad-abad.', 'Orang berdoa saat kesulitan. Kamu hanya bisa menjawabnya lewat orang pilihan.', 'Desa berdagang, bersekutu, menulis hukum, dan merayakan pesta menurut pengalamannya sendiri. Ketuk desa untuk melihatnya.', 'Buka Riwayat dan ketuk kejadian untuk menelusuri sebabnya sampai ke asalnya, atau akibatnya sampai berabad-abad kemudian.', 'Kejadian besar bisa menjadi legenda. Makin lama diceritakan, makin jauh kisahnya dari yang sebenarnya terjadi.', 'Tandai orang sebagai favorit untuk mengikuti kabarnya. Ini tidak mengubah nasib mereka.', 'Pada kecepatan Lambat, satu hari mewakili satu musim: kamu bisa melihat pagi, siang, sore, dan malamnya.', 'Waktu melambat sendiri saat ada kejadian besar.'].map(t => el('li', null, t))), el('h3', null, 'Dunia ini'), el('p', { kelas: 'redup' }, 'Suhu ' + w.suhu + ' dan curah hujan ' + w.hujan + ' dari 100. ' + ribu(w.jumlahLahir) + ' kelahiran dan ' + ribu(w.jumlahMati) + ' kematian. Manusia pertamanya ' + (Sim.kataWatak(w.watak) || 'berwatak biasa') + '. Benih ' + w.benih + '.')] };
+    const w = main.w; return { judul: 'Menu', ikon: 'menu', isi: [el('p', null, Simpan.kata()), el('div', { kelas: 'tombol' }, el('button', { onclick: async () => { const ok = await Simpan.simpan(); pesan(ok ? 'Dunia tersimpan di perangkat ini.' : 'Dunia gagal disimpan. Game tetap bisa dimainkan.'); gambarLembar(0); } }, 'Simpan sekarang'), el('button', { kelas: 'datar', onclick: () => buka('rak') }, ikon('rak', 22), 'Rak dunia')), el('div', { kelas: 'tombol' }, el('button', { 'aria-pressed': String(!w.tanpaMalam), onclick: () => { w.tanpaMalam = !w.tanpaMalam; Hidup.aturSiangMalam(!w.tanpaMalam); gambarLembar(0); } }, w.tanpaMalam ? 'Siang dan malam: mati' : 'Siang dan malam: tampil'), tombolMusik(() => gambarLembar(tumpuk[tumpuk.length - 1].gulir))), geserMusik(), el('div', { kelas: 'tombol' }, el('button', { kelas: 'datar', onclick: () => Putar.mulai(0) }, ikon('putar', 20), 'Putar ulang'), el('button', { kelas: 'datar', onclick: () => buka('legendaSemua') }, ikon('legenda', 20), 'Legenda'), el('button', { kelas: 'datar', onclick: () => buka('tempatSemua') }, ikon('tempat', 20), 'Tempat'), el('button', { kelas: 'datar', onclick: () => buka('ilmu') }, ikon('ilmu', 20), 'Ilmu dunia')), el('h3', null, 'Cara bermain'), el('ul', { kelas: 'rapat' }, ['Alam sudah terkunci. Manusia bergerak dan memutuskan sendiri.', 'Ketuk orang untuk melihat keadaan dan alasannya. Ketuk desa untuk melihat isinya.', 'Beri satu anugerah kepada satu orang. Ia bisa menolak, dan kamu bisa mencabutnya. Penerusnya baru bisa dipilih setelah ia meninggal.', 'Perbuatan orang pilihan bisa menjadi ajaran. Ajaran bergeser makna dan pecah menjadi aliran selama berabad-abad.', 'Orang berdoa saat kesulitan. Kamu hanya bisa menjawabnya lewat orang pilihan.', 'Desa berdagang, bersekutu, menulis hukum, dan merayakan pesta menurut pengalamannya sendiri. Ketuk desa untuk melihatnya.', 'Buka Riwayat dan ketuk kejadian untuk menelusuri sebabnya sampai ke asalnya, atau akibatnya sampai berabad-abad kemudian.', 'Kejadian besar bisa menjadi legenda. Makin lama diceritakan, makin jauh kisahnya dari yang sebenarnya terjadi.', 'Tandai orang sebagai favorit untuk mengikuti kabarnya. Ini tidak mengubah nasib mereka.', 'Pada kecepatan Lambat, satu hari mewakili satu musim: kamu bisa melihat pagi, siang, sore, dan malamnya.', 'Waktu melambat sendiri saat ada kejadian besar.'].map(t => el('li', null, t))), el('h3', null, 'Dunia ini'), el('p', { kelas: 'redup' }, 'Suhu ' + w.suhu + ' dan curah hujan ' + w.hujan + ' dari 100. ' + ribu(w.jumlahLahir) + ' kelahiran dan ' + ribu(w.jumlahMati) + ' kematian. Manusia pertamanya ' + (Sim.kataWatak(w.watak) || 'berwatak biasa') + '. Benih ' + w.benih + '.')] };
   },
-  baru() { return { judul: 'Buat dunia baru?', ikon: 'dunia', isi: [el('p', null, 'Dunia yang sekarang, beserta seluruh riwayatnya, akan hilang dari perangkat ini.'), el('div', { kelas: 'tombol' }, el('button', { onclick: kembali }, 'Batal'), el('button', { kelas: 'bahaya', onclick: mulaiCiptaBaru }, 'Hapus dan buat baru'))] }; },
+  /* ---------- Rak dunia ---------- */
+  rak() {
+    const h = Simpan.daftar().slice().sort((a, b) => b.diubah - a.diubah), kini = Simpan.nomor(main.w), penuh = Simpan.penuh();
+    return { judul: 'Rak dunia', ikon: 'rak', isi: [Simpan.bisa() ? null : el('p', { gaya: 'color:var(--bara)' }, Simpan.kata()), h.length ? h.map(d => el('div', { kelas: 'dunia' }, d.gambar ? el('img', { src: d.gambar, alt: 'Peta kecil ' + d.nama, width: 96, height: 96 }) : el('span', { kelas: 'kosong' }), el('div', null, el('b', null, d.nama), el('span', { kelas: 'redup' }, d.fase === 'cipta' ? 'Alamnya masih dibentuk' : 'Tahun ' + ribu(tahun(Math.max(0, d.langkah - 1))) + ', ' + (d.fase === 'punah' ? 'manusianya sudah punah' : d.orang + ' orang, zaman ' + Sim.NAMA_ZAMAN[d.zaman])), d.id === kini ? el('span', { gaya: 'color:var(--langit)' }, 'Sedang dibuka') : null),
+      el('div', { kelas: 'baris' }, el('button', { kelas: 'utama', disabled: d.id === kini, onclick: () => pindahDunia(d.id) }, 'Buka'), el('button', { 'aria-label': 'Atur ' + d.nama, onclick: () => buka('satuDunia', d.id) }, 'Atur')))) : el('p', null, 'Rak masih kosong. Dunia yang sudah kamu lukis atau huni akan tersimpan di sini.'),
+      el('p', { kelas: 'redup', gaya: 'margin-top:12px' }, h.length + ' dari ' + Simpan.MAKS + ' tempat terisi.' + (penuh ? ' Hapus satu dunia dulu untuk menambah yang baru.' : '')), el('div', { kelas: 'tombol' }, el('button', { disabled: penuh, onclick: mulaiCiptaBaru }, 'Buat dunia baru'), tombolImpor(penuh))] };
+  },
+  satuDunia(id) {
+    const d = Simpan.daftar().find(d => d.id === id); if (!d) return null; const nama = el('input', { id: 'namaDunia', type: 'text', maxlength: 28, value: d.nama, 'aria-label': 'Nama dunia', autocomplete: 'off', onkeydown: e => { if (e.key === 'Enter') ganti(); } }), ganti = async () => { const n = nama.value.trim().replace(/\s+/g, ' '); if (!n) { pesan('Namanya tidak boleh kosong.'); return; } try { await Simpan.gantiNama(id, n); pesan('Namanya kini ' + n + '.'); kembali(); } catch (e) { pesan('Nama gagal disimpan di perangkat ini.'); } };
+    const keluar = el('button', { onclick: async () => { keluar.disabled = true; keluar.textContent = 'Menyiapkan berkas...'; let k; try { if (id === Simpan.nomor(main.w)) aturLaju('jeda'); k = await Simpan.ekspor(id); } catch (e) { console.warn(e); k = 'Berkasnya gagal dibuat. Dunianya tetap aman di rak.'; } pesan(k, 8000); keluar.disabled = false; keluar.textContent = 'Ekspor ke berkas'; } }, 'Ekspor ke berkas');
+    return { judul: d.nama, ikon: 'rak', isi: [el('label', { kelas: 'isian' }, 'Nama dunia', nama), el('div', { kelas: 'tombol' }, el('button', { kelas: 'utama', onclick: ganti }, 'Simpan nama'), keluar, el('button', { kelas: 'bahaya', onclick: () => buka('hapusDunia', id) }, 'Hapus dunia')), el('p', { kelas: 'redup' }, 'Berkas ekspor berisi seluruh dunia ini. Kamu bisa membukanya lagi di perangkat lain lewat Impor.')] };
+  },
+  hapusDunia(id) {
+    const d = Simpan.daftar().find(d => d.id === id); if (!d) return null; return { judul: 'Hapus ' + d.nama + '?', ikon: 'runtuh', isi: [el('p', null, 'Dunia ini', d.fase === 'cipta' ? '' : ', yang sudah berjalan ' + ribu(tahun(Math.max(0, d.langkah - 1))) + ' tahun,', ' akan hilang beserta seluruh riwayatnya. Ini tidak bisa dibatalkan.'), el('div', { kelas: 'tombol' }, el('button', { onclick: kembali }, 'Batal'), el('button', { kelas: 'bahaya', onclick: () => hapusDunia(id) }, 'Hapus selamanya'))] };
+  },
 };
 const besar = s => s.charAt(0).toUpperCase() + s.slice(1);
 const TAHAP = ['masih dekat dengan kenyataan', 'sudah dilebih-lebihkan', 'penuh keajaiban', 'sudah menjadi mitos'];
@@ -4076,7 +4149,17 @@ const tombolMusik = f => el('button', { kelas: 'datar', 'aria-pressed': String(M
 const geserMusik = () => Musik.menyala() ? el('label', { kelas: 'geser', gaya: 'grid-template-columns:96px 1fr' }, el('span', null, 'Volume'), el('input', { type: 'range', min: 0, max: 100, value: Musik.keras(), oninput: e => Musik.aturKeras(+e.target.value) })) : null;
 function bendera(d) { const c = Gambar.kanvas(9, 9), g = c.getContext('2d'); g.fillStyle = '#9a6641'; g.fillRect(1, 0, 1, 9); g.fillStyle = Hidup.warnaDesa(d.tuan || d.id); g.fillRect(2, 1, 6, 4); g.fillRect(2, 5, 4, 1); c.style.cssText = 'width:32px;height:32px'; return c; }
 function barisOrang(id, ket, nilai, f) { return el('button', { kelas: 'orang', onclick: f }, potret(Sim.dataOrang(main.w, id), 32), el('span', null, Sim.namaDari(main.w, id), el('small', null, ket)), el('span', { kelas: 'nilai' }, nilai)); }
-async function mulaiCiptaBaru() { tutupLembar(); tutupKabar(); mulaiCipta(); await Simpan.simpan(); }
+async function mulaiCiptaBaru() { // dunia yang sekarang tetap ada di rak
+  aturLaju('jeda'); const ok = await Simpan.simpan(); if (Simpan.penuh()) { buka('rak'); pesan('Rak penuh. Hapus satu dunia dulu.'); return; } if (!ok && main.w.fase !== 'cipta' && !main.relaHilang) { main.relaHilang = true; pesan('Dunia ini tidak bisa disimpan dan akan hilang. Tekan sekali lagi untuk tetap membuat dunia baru.', 7000); return; } main.relaHilang = false; tutupLembar(); tutupKabar(); mulaiCipta();
+}
+async function hapusDunia(id) {
+  const kini = Simpan.nomor(main.w) === id, nama = (Simpan.daftar().find(d => d.id === id) || {}).nama; try { if (kini) { const lain = Simpan.daftar().filter(d => d.id !== id).sort((a, b) => b.diubah - a.diubah); let w = null; for (const d of lain) { try { w = await Simpan.ambil(d.id); } catch (e) { w = null; } if (w) break; } if (w) pasangSimpanan(w); else { tutupLembar(); tutupKabar(); mulaiCipta(); } } await Simpan.hapus(id); tumpuk.length = 0; buka('rak'); pesan(nama + ' sudah dihapus.'); }
+  catch (e) { console.warn(e); pesan('Dunia itu gagal dihapus.'); }
+}
+function tombolImpor(penuh) {
+  const berkas = el('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Pilih berkas dunia', onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; aturLaju('jeda'); pesan('Membaca berkas...', 20000); try { const w = await Simpan.bacaBerkas(f); if (!(await Simpan.simpan()) && main.w.fase !== 'cipta') { Sim.susunKelompok(main.w); return; } Sim.kemas(w); if (w.fase !== 'cipta') Sim.susunKelompok(w); pasangSimpanan(w); const ok = await Simpan.simpan(); pesan(ok ? w.nama + ' masuk ke rak dan siap dilanjutkan.' : 'Dunianya terbuka, tetapi gagal masuk ke rak.', 6000); } catch (x) { pesan(x.message, 7000); } } });
+  return [el('button', { disabled: penuh, onclick: () => berkas.click() }, 'Impor dari berkas'), berkas];
+}
 function hasilTolak(id, h) { if (!h) { pesan('Anugerah tidak bisa diberikan sekarang.'); return; } tumpuk.length = 0; buka('orang', id); pesan(Sim.namaDari(main.w, id) + ' menolaknya. ' + Sim.alasanTolak(main.w.orang.get(id)) + ' Langit diam selama setahun.', 7000); Simpan.simpan(); }
 // Mengapa langit belum bisa memilih lagi, kalau memang belum bisa.
 function kataLangit() { const w = main.w; if (w.fase !== 'hidup' || w.pilihan) return ''; if (w.bekasPilihan) return 'Anugerah ' + Sim.namaDari(w, w.bekasPilihan) + ' sudah dicabut. Penerusnya baru bisa dipilih setelah ia meninggal.'; if (w.langkah < w.langitDiam) return 'Setelah ditolak, langit diam selama setahun. Tunggu sebentar sebelum memilih orang lain.'; return ''; }
@@ -4300,39 +4383,105 @@ const Favorit = (() => {
 })();
 
 
-/* =====================  SIMPAN OTOMATIS (IndexedDB)  ===================== */
+/* =====================  RAK DUNIA DAN SIMPAN OTOMATIS (IndexedDB)  ===================== */
+/* Isi gudang: 'rak' = { aktif, nomor, dunia: [keterangan] }, dan 'dunia:<nomor>' = dunia yang dikemas.
+   Kunci 'utama' berasal dari versi lama. Isinya dipindahkan ke rak dalam satu transaksi: berhasil semua atau tidak sama sekali. */
 const Simpan = (() => {
-  const NAMA = 'dunia-mini', GUDANG = 'simpanan', KUNCI = 'utama'; let db = null, gagal = false, terakhir = 0, tahunSimpan = 0, sibuk = false;
-  const janji = r => new Promise((ya, tidak) => { r.onsuccess = () => ya(r.result); r.onerror = () => tidak(r.error); });
+  const NAMA = 'dunia-mini', GUDANG = 'simpanan', LAMA = 'utama', RAK = 'rak', MAKS = W.maksDunia, kunci = id => 'dunia:' + id;
+  let db = null, gagal = false, terakhir = 0, tahunSimpan = 0, antrean = Promise.resolve(), menunggu = null, rak = { aktif: 0, nomor: 0, dunia: [] };
+  const nomorDari = new WeakMap(), janji = r => new Promise((ya, tidak) => { r.onsuccess = () => ya(r.result); r.onerror = () => tidak(r.error); });
   async function buka() {
     if (db) return db; if (!('indexedDB' in window)) throw new Error('IndexedDB tidak ada'); const r = indexedDB.open(NAMA, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(GUDANG);
     db = await Promise.race([janji(r), new Promise((_, t) => setTimeout(() => t(new Error('IndexedDB tidak menjawab')), 5000))]);
     db.onversionchange = () => { db.close(); db = null; }; db.onclose = () => { db = null; }; return db;
   }
-  function kabarGagal(e) { console.warn('Gagal menyimpan:', e); if (!gagal) pesan('Penyimpanan di perangkat ini tidak bisa dipakai. Game tetap jalan, tetapi dunia ini hilang kalau halamannya ditutup.', 8000); gagal = true; }
-  async function simpan() {
-    if (sibuk || !main.w) return false; sibuk = true;
-    try { const d = await buka(), t = d.transaction(GUDANG, 'readwrite'); t.objectStore(GUDANG).put(Sim.kemas(main.w), KUNCI); await new Promise((ya, tidak) => { t.oncomplete = ya; t.onerror = t.onabort = () => tidak(t.error); }); gagal = false; terakhir = Date.now(); tahunSimpan = main.w.fase === 'cipta' ? 0 : tahun(main.w.langkah); return true; }
-    catch (e) { kabarGagal(e); return false; } finally { sibuk = false; }
+  async function transaksi(mode, kerja) { // kerja(gudang) hanya boleh menunggu permintaan ke gudang yang sama
+    const d = await buka(), t = d.transaction(GUDANG, mode), selesai = new Promise((ya, tidak) => { t.oncomplete = ya; t.onerror = t.onabort = () => tidak(t.error || new Error('transaksi batal')); }); selesai.catch(() => {});
+    let h; try { h = await kerja(t.objectStore(GUDANG)); } catch (e) { try { t.abort(); } catch (x) { /* sudah selesai */ } throw e; } await selesai; return h;
   }
-  async function muat() { try { const d = await buka(); return Sim.bongkar(await janji(d.transaction(GUDANG).objectStore(GUDANG).get(KUNCI))); } catch (e) { kabarGagal(e); return null; } }
+  const berurutan = f => { const h = antrean.then(f); antrean = h.catch(() => {}); return h; };
+  function kabarGagal(e) { console.warn('Gagal menyimpan:', e); if (!gagal) pesan('Penyimpanan di perangkat ini tidak bisa dipakai. Game tetap jalan, tetapi dunia ini hilang kalau halamannya ditutup.', 8000); gagal = true; }
+  function keterangan(w, id, lama) { // berlaku juga untuk simpanan versi lama yang belum dinaikkan
+    let zaman = 0, gambar = lama ? lama.gambar : ''; if (w.desa) for (const d of w.desa.values()) zaman = Math.max(zaman, d.zaman || 0); try { gambar = Peta.gambarKecil(w); } catch (e) { /* tanpa gambar pun rak tetap bisa dipakai */ }
+    return { id, nama: lama ? lama.nama : w.nama || Sim.namaDunia(w.benih), fase: w.fase, langkah: w.langkah || 0, orang: w.orang ? w.orang.size : 0, zaman, gambar, diubah: Date.now() };
+  }
+  const ambilRak = async g => { const r = await janji(g.get(RAK)); return r && Array.isArray(r.dunia) ? r : { aktif: 0, nomor: 0, dunia: [] }; };
+  async function siapkan() { // dipanggil sekali saat game dibuka
+    rak = await transaksi('readwrite', async g => {
+      const r = await ambilRak(g), u = await janji(g.get(LAMA)); if (!u || !u.dasar) return r;
+      const id = ++r.nomor; g.put(u, kunci(id)); r.dunia.push(keterangan(u, id)); if (!r.aktif) r.aktif = id; g.put(r, RAK); g.delete(LAMA); return r;
+    });
+  }
+  async function tulis(w) {
+    if (w.fase === 'cipta' && !main.disentuh && !nomorDari.has(w)) return true; // dunia yang belum disentuh tidak perlu memenuhi rak
+    try {
+      let id = nomorDari.get(w) || 0; const paket = Sim.kemas(w);
+      rak = await transaksi('readwrite', async g => { const r = await ambilRak(g); if (!id) id = ++r.nomor; let i = r.dunia.findIndex(d => d.id === id); const k = keterangan(w, id, i >= 0 ? r.dunia[i] : null); if (i >= 0) r.dunia[i] = k; else r.dunia.push(k); if (main.w === w) r.aktif = id; g.put(paket, kunci(id)); g.put(r, RAK); return r; });
+      nomorDari.set(w, id); gagal = false; terakhir = Date.now(); tahunSimpan = w.fase === 'cipta' ? 0 : tahun(w.langkah); return true;
+    } catch (e) { kabarGagal(e); return false; }
+  }
+  function simpan() { const w = main.w; if (!w) return Promise.resolve(false); if (menunggu && menunggu.w === w) return menunggu.h; const m = { w }; m.h = berurutan(() => { if (menunggu === m) menunggu = null; return tulis(w); }); menunggu = m; return m.h; }
+  async function ambil(id) { // memuat satu dunia dari rak; yang tidak terbaca dibiarkan utuh di tempatnya
+    const s = await transaksi('readonly', g => janji(g.get(kunci(id)))); let w = null; try { w = Sim.bongkar(s); } catch (e) { console.warn('Dunia tidak terbaca:', e); }
+    if (w) { nomorDari.set(w, id); const k = rak.dunia.find(d => d.id === id); if (k) w.nama = k.nama; } return w;
+  }
+  async function muat() { try { await siapkan(); const id = rak.dunia.some(d => d.id === rak.aktif) ? rak.aktif : (rak.dunia[rak.dunia.length - 1] || {}).id; if (!id) return null; const w = await ambil(id); if (!w) pesan('Dunia terakhirmu tidak bisa dibuka, tetapi berkasnya masih ada di rak.', 7000); return w; } catch (e) { kabarGagal(e); return null; } }
+  const hapus = id => berurutan(async () => { rak = await transaksi('readwrite', async g => { const r = await ambilRak(g); r.dunia = r.dunia.filter(d => d.id !== id); if (r.aktif === id) r.aktif = 0; g.delete(kunci(id)); g.put(r, RAK); return r; }); });
+  const gantiNama = (id, nama) => berurutan(async () => { rak = await transaksi('readwrite', async g => { const r = await ambilRak(g), d = r.dunia.find(d => d.id === id); if (d) d.nama = nama; g.put(r, RAK); return r; }); if (nomorDari.get(main.w) === id) main.w.nama = nama; });
+  const mentah = id => transaksi('readonly', g => janji(g.get(kunci(id))));
+
+  /* ---------- Berkas: satu dunia keluar dan masuk ---------- */
+  const lewat = async (b, Alir) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new Alir('gzip'))).arrayBuffer());
+  async function kemasBerkas(id) {
+    const kini = nomorDari.get(main.w) === id, d = rak.dunia.find(d => d.id === id), w = kini ? Sim.kemas(main.w) : await mentah(id); if (!w) throw new Error('dunia tidak ada'); const teks = Sim.keTeks({ ...w, nama: d ? d.nama : w.nama });
+    let mampat = '', isi = teks; if (typeof CompressionStream === 'function') { isi = Sim.keBase64(await lewat(teks, CompressionStream)); mampat = 'gzip'; }
+    const aman = (d ? d.nama : 'dunia').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dunia';
+    return { nama: 'dunia-mini-' + aman + '-tahun-' + (w.fase === 'cipta' ? 0 : tahun(w.langkah)) + '.json', data: JSON.stringify({ jenis: 'dunia-mini', versi: w.versi, nama: d ? d.nama : '', mampat, periksa: Sim.sidikTeks(isi), isi }) };
+  }
+  // Mengembalikan kalimat untuk pemain. Di halaman Claude, unduhan harus lewat izin resmi; di tempat lain lewat tautan biasa.
+  async function ekspor(id) {
+    const b = await kemasBerkas(id), mb = (b.data.length / 1e6).toFixed(1).replace('.', ',') + ' MB'; let unduh = null; const diBingkai = !!(window.claude && window.claude.use);
+    if (diBingkai) { try { unduh = await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 8000))]); } catch (e) { unduh = null; }
+      if (!unduh) return 'Halaman ini tidak diizinkan menyimpan berkas. Dunianya tetap aman di rak. Coba buka permainannya di peramban komputer.';
+      try { await unduh.save({ filename: b.nama, data: new Blob([b.data]) }); return 'Berkas ' + b.nama + ' (' + mb + ') diserahkan ke peramban.'; }
+      catch (e) { const k = e && e.code; return k === 'declined' ? 'Ekspor dibatalkan. Dunianya tetap ada di rak.' : k === 'rate_limited' ? 'Terlalu sering meminta unduhan. Tunggu sebentar lalu coba lagi.' : k === 'too_large' ? 'Berkasnya terlalu besar untuk perangkat ini.' : 'Aplikasi atau peramban ini menolak menyimpan berkas. Coba buka permainannya di peramban komputer.'; } }
+    try { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([b.data], { type: 'application/json' })); a.href = u; a.download = b.nama; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return 'Berkas ' + b.nama + ' (' + mb + ') dikirim ke unduhan. Kalau tidak muncul, peramban ini menolaknya.'; }
+    catch (e) { return 'Peramban ini menolak menyimpan berkas. Dunianya tetap aman di rak.'; }
+  }
+  // Membaca berkas menjadi dunia yang siap dipakai. Melempar Error berisi kalimat untuk pemain.
+  async function bacaBerkas(berkas) {
+    if (berkas.size > 80e6) throw new Error('Berkasnya terlalu besar untuk sebuah dunia.'); let b; try { b = JSON.parse(await berkas.text()); } catch (e) { throw new Error('Ini bukan berkas Dunia Mini, atau isinya terpotong.'); }
+    if (!b || b.jenis !== 'dunia-mini' || typeof b.isi !== 'string') throw new Error('Ini bukan berkas Dunia Mini.'); if (b.versi > CONFIG.versi) throw new Error('Berkas ini dibuat oleh versi permainan yang lebih baru.'); if (Sim.sidikTeks(b.isi) !== b.periksa) throw new Error('Berkasnya rusak atau pernah diubah.');
+    if (b.mampat && typeof DecompressionStream !== 'function') throw new Error('Peramban ini terlalu lama untuk membuka berkas itu.');
+    let w = null; try { const teks = b.mampat ? new TextDecoder().decode(await lewat(Sim.dariBase64(b.isi), DecompressionStream)) : b.isi; w = Sim.bongkar(Sim.dariTeks(teks)); if (w && w.fase === 'hidup') Sim.langkah(Sim.bongkar(structuredClone(Sim.kemas(w)))); } catch (e) { console.warn('Impor gagal:', e); w = null; }
+    if (main.w.fase !== 'cipta') Sim.susunKelompok(main.w); if (!w) throw new Error('Isi berkasnya tidak bisa dibaca sebagai dunia.'); w.nama = String(b.nama || w.nama || Sim.namaDunia(w.benih)).slice(0, 28); return w;
+  }
   setInterval(() => { if (!document.hidden && !goresan) simpan(); }, W.simpanTiap * 1000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) simpan(); }); window.addEventListener('pagehide', simpan);
   const kata = () => gagal ? 'Penyimpanan gagal. Dunia ini hilang kalau halamannya ditutup.' : terakhir ? 'Tersimpan otomatis di perangkat ini, terakhir pada tahun ' + ribu(tahunSimpan) + '.' : 'Dunia disimpan otomatis di perangkat ini setiap ' + W.simpanTiap + ' detik.';
-  return { simpan, muat, kata };
+  return { simpan, muat, kata, ambil, hapus, gantiNama, ekspor, bacaBerkas, kemasBerkas, daftar: () => rak.dunia, nomor: w => nomorDari.get(w) || 0, penuh: () => rak.dunia.length >= MAKS, bisa: () => !gagal, MAKS };
 })();
 
+/* ---------- Berpindah dunia ---------- */
+async function pindahDunia(id) {
+  if (Simpan.nomor(main.w) === id) { tutupLembar(); return; } const k = Simpan.daftar().find(d => d.id === id); aturLaju('jeda'); if (!(await Simpan.simpan())) return; let w = null;
+  try { w = await Simpan.ambil(id); } catch (e) { console.warn(e); } if (!w) { if (main.w.fase !== 'cipta') Sim.susunKelompok(main.w); pesan('Dunia ' + (k ? k.nama : '') + ' tidak bisa dibuka. Berkasnya tetap ada di rak.', 6000); return; } pasangSimpanan(w); Simpan.simpan();
+}
+function pasangSimpanan(w) {
+  pasangDunia(w); main.disentuh = true; if (w.fase === 'cipta') { Peta.kam.x = Peta.kam.y = 64; Peta.kam.z = 0; Peta.rapikan(); return; }
+  const d = [...w.desa.values()].sort((a, b) => b.berdiri - a.berdiri).pop(); lihatDi(d ? d.x : w.lahirX, d ? d.y : w.lahirY, 8); pesan((w.nama || 'Dunia') + ' dilanjutkan dari tahun ' + ribu(tahun(kiniT())) + '. Waktu sedang dijeda.', 5000);
+}
 
-function pasangDunia(w) { Putar.tutup(); main.w = w; main.modal = 'lukis'; main.tempat = null; main.urung.length = 0; Peta.pasang(w); if (w.fase === 'cipta') { Hidup.pasang(w); tutupLembar(); tutupKabar(); segarkan(); } else mulaiHidup(); aturLaju('jeda'); }
-function mulaiCipta() { const w = Sim.buatDunia(benihBaru()); Sim.buatAlamAcak(w); pasangDunia(w); Peta.kam.x = Peta.kam.y = 64; Peta.kam.z = Math.max(Peta.kam.zMin, Math.min(innerWidth, innerHeight) / Sim.L * 1.15); }
+
+function pasangDunia(w) { Putar.tutup(); main.disentuh = false; main.w = w; main.modal = 'lukis'; main.tempat = null; main.urung.length = 0; Peta.pasang(w); if (w.fase === 'cipta') { Hidup.pasang(w); tutupLembar(); tutupKabar(); segarkan(); } else mulaiHidup(); aturLaju('jeda'); }
+function mulaiCipta() { const w = Sim.buatDunia(benihBaru()); w.nama = Sim.namaDunia(w.benih); Sim.buatAlamAcak(w); pasangDunia(w); Peta.kam.x = Peta.kam.y = 64; Peta.kam.z = Math.max(Peta.kam.zMin, Math.min(innerWidth, innerHeight) / Sim.L * 1.15); }
 window.addEventListener('resize', Peta.ukur);
 (async () => {
   Peta.ukur(); mulaiCipta(); requestAnimationFrame(putaran);
   const lama = await Simpan.muat(); if (!lama) return;
-  if (lama.fase === 'cipta') { pasangDunia(lama); return; }
-  pasangDunia(lama); const d = [...lama.desa.values()].sort((a, b) => b.berdiri - a.berdiri).pop(); lihatDi(d ? d.x : lama.lahirX, d ? d.y : lama.lahirY, 8);
-  pesan('Dunia dilanjutkan dari tahun ' + ribu(tahun(kiniT())) + '. Waktu sedang dijeda.', 5000);
+  if (main.disentuh) { await Simpan.simpan(); return; } // pemain sudah telanjur melukis sebelum simpanan selesai dibaca
+  pasangSimpanan(lama);
 })();
 return { main, pesan, segarkan, buka, aturLaju, Simpan, tahun, Putar, Musik };
 })();
