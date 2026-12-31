@@ -144,7 +144,7 @@ ul.rapat{margin:0;padding-left:18px;line-height:1.5}
    Satu langkah simulasi = 3 bulan, jadi 4 langkah = 1 tahun.
    ===================================================================== */
 const CONFIG = {
-  versi: 5,                        // naik kalau bentuk simpanan berubah, lihat NAIK_VERSI
+  versi: 6,                        // naik kalau bentuk simpanan berubah, lihat NAIK_VERSI
   langkahPerTahun: 4,
 
   peta: {
@@ -194,17 +194,20 @@ const CONFIG = {
   },
 
   manusia: {
-    jumlahAwal: 20, maks: 300,
+    jumlahAwal: 20,
+    maks: [90, 160, 220, 290, 370, 480, 600],   // batas penduduk dunia menurut tingkat ilmu: batu, bertani, perunggu, besi, layar, mesin, modern
     dewasa: 18, mulaiKerja: 12, mulaiMemilih: 6,
     usiaHarapan: 61, simpanganUsia: 9,
     // peluang mati karena sakit per langkah menurut umur
     sakitBayi: 0.022, sakitBalita: 0.005, sakitMuda: 0.0007, sakitTua: 0.0022,
     subur: [18, 43], peluangHamil: 0.19, jedaAnak: 8, maksAnak: 8, matiMelahirkan: 0.005,
     cukupMin: 0.6, cukupPenuh: 2.6,  // keluarga menunda anak saat persediaan tipis
-    ambangSesak: 60, desaKecil: 18, // kelahiran melambat saat penduduk mendekati batas
+    ambangSesak: 0.25, desaKecil: 14, // kelahiran melambat saat penduduk mendekati batas, sebagai bagian dari batas dunia
     bedaUmurNikah: 17, jarakCariPasangan: 44,
     pulih: 8, rusakLapar: 21,
   },
+
+  tumbuh: { naik: 1, turun: 0.5, pudarLama: 0.995 },   // perubahan batas penduduk per tahun
 
   kebutuhan: {                     // 0 = terpenuhi, 100 = sangat mendesak
     laparNaik: 26, laparTurun: 46, aman: 0.4,
@@ -231,8 +234,9 @@ const CONFIG = {
 
   desa: {
     keluargaPendiri: 3, jangkauPendiri: 9, jangkauWarga: 13, jarakAntarDesa: 15,
-    kapasitas: [29, 40, 48, 56, 62, 68, 74], // batu, bertani, perunggu, besi, layar, mesin, modern
-    pecahDi: 1.12, pecahMinDunia: 24, maksDesa: 12, minPecahan: 13, bagianPecah: 0.42, jarakPecah: [14, 36],
+    kapasitas: [18, 30, 42, 60, 85, 125, 180], // daya tampung satu desa, urutannya sama dengan manusia.maks
+    kapasitasLama: [29, 40, 48, 56, 62, 68, 74], // aturan sebelum Fase 6, dipakai agar dunia lama menyusut pelan
+    pecahDi: 1.12, pecahMinDunia: 24, maksDesa: [5, 8, 10, 11, 12, 13, 14], minPecahan: 13, bagianPecah: 0.42, jarakPecah: [14, 36],
     runtuhDiBawah: 4,
     pemimpinKukuh: 1.25,           // penantang harus sekuat ini untuk menggantikan pemimpin
     pudarHubungan: 0.975,
@@ -242,21 +246,21 @@ const CONFIG = {
 
   // matang = tahun tradisi yang biasanya diperlukan, dasar = peluang per percobaan saat semuanya mendukung
   penemuan: {
-    api:      { dasar: 0.00050, matang: 90,  mudah: 0.95 },
-    batu:     { dasar: 0.00040, matang: 160, mudah: 0.90 },
-    bertani:  { dasar: 0.00018, matang: 1200, mudah: 0.75 },
-    beternak: { dasar: 0.00020, matang: 1250, mudah: 0.75 },
-    tembikar: { dasar: 0.00018, matang: 880, mudah: 0.75 },
-    perunggu: { dasar: 0.00016, matang: 1300, mudah: 0.55 },
-    besi:     { dasar: 0.00012, matang: 1400, mudah: 0.50 },
-    roda:     { dasar: 0.00020, matang: 350, mudah: 0.70 },
-    tulisan:  { dasar: 0.00012, matang: 950, mudah: 0.45 },
-    layar:    { dasar: 0.00018, matang: 850, mudah: 0.60 },
-    cetak:    { dasar: 0.00012, matang: 1550, mudah: 0.60 },
-    mesiu:    { dasar: 0.00012, matang: 1350, mudah: 0.55 },
-    obat:     { dasar: 0.00014, matang: 1750, mudah: 0.55 },
-    uap:      { dasar: 0.00014, matang: 650, mudah: 0.50 },
-    listrik:  { dasar: 0.00018, matang: 300, mudah: 0.50 },
+    api:      { dasar: 0.00060, matang: 80,  mudah: 0.95 },
+    batu:     { dasar: 0.00050, matang: 140, mudah: 0.90 },
+    bertani:  { dasar: 0.00026, matang: 900, mudah: 0.75 },
+    beternak: { dasar: 0.00028, matang: 950, mudah: 0.75 },
+    tembikar: { dasar: 0.00026, matang: 620, mudah: 0.75 },
+    perunggu: { dasar: 0.00024, matang: 920, mudah: 0.55 },
+    besi:     { dasar: 0.00018, matang: 1000, mudah: 0.50 },
+    roda:     { dasar: 0.00026, matang: 260, mudah: 0.70 },
+    tulisan:  { dasar: 0.00018, matang: 700, mudah: 0.45 },
+    layar:    { dasar: 0.00024, matang: 560, mudah: 0.60 },
+    cetak:    { dasar: 0.00018, matang: 1050, mudah: 0.60 },
+    mesiu:    { dasar: 0.00016, matang: 1000, mudah: 0.55 },
+    obat:     { dasar: 0.00018, matang: 1250, mudah: 0.55 },
+    uap:      { dasar: 0.00018, matang: 480, mudah: 0.50 },
+    listrik:  { dasar: 0.00024, matang: 240, mudah: 0.50 },
     muat: 4, muatCerdas: 11, muatTulisan: 3, muatCetak: 5, // berapa pengetahuan yang sanggup diingat satu orang
     pangkat: 4,                    // makin besar, makin sulit menemukan sebelum tradisinya matang
     batasTahu: 0.18, batasTahuAhli: 0.10, // ilmu setelah besi cukup dikuasai segelintir ahli
@@ -1403,7 +1407,7 @@ const AKSI = {
       for (const e of w.desa.values()) {
         if (e.id === p.desa || (k.d ? !terjangkau(k.d, e) : e.benua !== b) || (e.wabah && e.hukum.wabah)) continue; const j = k.d ? jarakJalan(k.d, e) : jarak(e.x, e.y, p.hx, p.hy); if (j > 46) continue;
         const ke = kelDesa.get(e.id); if (!ke || ke.perang) continue;
-        const n = jepit(ke.cukup, 0, 6) * 0.1 - j * 0.008 + (ke.lajang.length > 3 ? 0.12 : 0) + (ke.warga.length > kapasitasDesa(e) ? -0.4 : 0.1) + nilaiHubungan(w, p.desa, e.id) * 0.004 + (p.anak.some(i => { const a = w.orang.get(i); return a && a.desa === e.id; }) ? 0.25 : 0) + acak(w) * 0.15;
+        const n = jepit(ke.cukup, 0, 6) * 0.1 - j * 0.008 + (ke.lajang.length > 3 ? 0.12 : 0) + (ke.warga.length > kapasitasDesa(w, e) ? -0.4 : 0.1) + nilaiHubungan(w, p.desa, e.id) * 0.004 + (p.anak.some(i => { const a = w.orang.get(i); return a && a.desa === e.id; }) ? 0.25 : 0) + acak(w) * 0.15;
         if (n > nilai) { nilai = n; t = e; }
       }
       const kata = k.cukup < 0.6 ? 'karena tempat lamanya kekurangan makanan.' : k.perang ? 'karena takut perang.' : !p.pasangan ? 'karena ingin mencari pasangan.' : 'untuk mencari hidup yang lebih baik.';
@@ -1443,12 +1447,12 @@ function menikah(w, p, q) {
 }
 function serumah(w, id) { let n = 0; for (const p of w.orang.values()) if (p.rumah === id) n++; return n; }
 function kelahiranDanUsia(w) {
-  const M = C.manusia, longgar = jepit((M.maks - w.orang.size) / M.ambangSesak, 0, 1);
+  const M = C.manusia, longgar = jepit((w.batas - w.orang.size) / (M.ambangSesak * w.batas), 0, 1);
   for (const p of [...w.orang.values()]) {
     if (p.wafat) continue;
     const u = umur(w, p), k = kelompok(p);
-    if (p.jk === 1 && p.pasangan && u >= M.subur[0] && u < M.subur[1] && p.jedaAnak <= 0 && p.anak.length < M.maksAnak && w.orang.size < M.maks) {
-      const s = w.orang.get(p.pasangan), padat = k.d ? jepit(1.9 - k.warga.length / kapasitasDesa(k.d) * 1.35, 0.1, 1) : 1;
+    if (p.jk === 1 && p.pasangan && u >= M.subur[0] && u < M.subur[1] && p.jedaAnak <= 0 && p.anak.length < M.maksAnak && w.orang.size < w.batas) {
+      const s = w.orang.get(p.pasangan), padat = k.d ? jepit(1.9 - k.warga.length / kapasitasDesa(w, k.d) * 1.35, 0.1, 1) : 1;
       if (s && jarak(s.hx, s.hy, p.hx, p.hy) < 12 && acak(w) < M.peluangHamil * pengaliMusim(w, 'lahir', idx(p.hx, p.hy)) * (k.d && k.warga.length < M.desaKecil && longgar > 0 ? Math.max(0.85, longgar) : longgar) * padat * (p.lapar > 50 ? 0.25 : 1) * (k.d ? jepit((k.cukup - M.cukupMin) / M.cukupPenuh, 0.08, 1) : 1) * (p.rumah ? 1 : 0.6)) {
         const a = buatOrang(w, { jk: acak(w) < 0.5 ? 1 : 0, lahir: w.langkah, ayah: s.id, ibu: p.id, desa: p.desa, rumah: p.rumah, x: p.hx, y: p.hy, asal: p.asal });
         a.alasan = '{o:' + a.id + '} baru lahir dan digendong ibunya.'; p.anak.push(a.id); s.anak.push(a.id); p.jedaAnak = M.jedaAnak; w.jumlahLahir++;
@@ -1536,8 +1540,6 @@ const namaDesa = (w, id) => { const d = w.desa.get(id) || w.desaMati.get(id); re
 const namaKerajaan = (w, id) => { const k = w.kerajaan.get(id); return k ? 'Kerajaan ' + k.nama : 'kerajaan lama'; };
 
 const tingkatDesa = d => d.zaman ? d.zaman + 1 : d.kenal & T_TANI ? 1 : 0;
-// Tanah yang miskin menampung lebih sedikit orang. Bertani dan logam mengurangi ketergantungan itu.
-const kapasitasDesa = d => C.desa.kapasitas[tingkatDesa(d)] * d.daya;
 
 /* ---------- Hubungan antar desa, -100 sampai 100, dengan sebabnya ---------- */
 const kunciHub = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
@@ -1668,7 +1670,7 @@ const PENEMUAN = [
   { k: 'batu', nama: 'alat batu', cara: 'mengasah batu menjadi alat', syarat: 0, dari: -1,
     alam: (w, d) => d.jGunung <= 14 ? 1 : d.jSungai <= 8 ? 0.6 : 0, butuh: (w, d, k) => 0.35 + (k.cukup < 2 ? 0.4 : 0) + (k.serigala > 0.12 ? 0.3 : 0), kataAlam: 'batu keras dari gunung atau dasar sungai', kataButuh: 'berburu dan membangun yang terlalu berat dengan tangan kosong' },
   { k: 'bertani', nama: 'bertani', cara: 'menanam benih', syarat: T_API | T_BATU, dari: 1,
-    alam: (w, d) => d.lahanTani > 0.4 ? 1 : d.lahanTani > 0.22 ? 0.4 : 0, butuh: (w, d, k) => 0.25 + (k.warga.length > kapasitasDesa(d) * 0.85 ? 0.35 : 0) + (w.langkah - d.tLapar < 20 * TAHUN ? 0.45 : 0) + (k.cukup < 1.5 ? 0.2 : 0), kataAlam: 'tanah subur di sekitar desa', kataButuh: 'hasil petikan yang tidak lagi cukup' },
+    alam: (w, d) => d.lahanTani > 0.4 ? 1 : d.lahanTani > 0.22 ? 0.4 : 0, butuh: (w, d, k) => 0.25 + (k.warga.length > kapasitasDesa(w, d) * 0.85 ? 0.35 : 0) + (w.langkah - d.tLapar < 20 * TAHUN ? 0.45 : 0) + (k.cukup < 1.5 ? 0.2 : 0), kataAlam: 'tanah subur di sekitar desa', kataButuh: 'hasil petikan yang tidak lagi cukup' },
   { k: 'beternak', nama: 'beternak', cara: 'menjinakkan kambing liar', syarat: T_API | T_BATU, dari: 1,
     alam: (w, d) => { const s = selDari(d.x, d.y); let m = 0; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const X = s % LS + x, Y = Math.floor(s / LS) + y; if (X >= 0 && Y >= 0 && X < LS && Y < TS) m = Math.max(m, w.hewan.kambing[Y * LS + X]); } return m > 0.08 ? 1 : 0; },
     butuh: (w, d, k) => 0.3 + (k.cukup < 2 ? 0.35 : 0) + (w.langkah - d.tLapar < 20 * TAHUN ? 0.35 : 0), kataAlam: 'kambing liar yang masih berkeliaran di dekat desa', kataButuh: 'buruan yang makin sulit didapat' },
@@ -1779,7 +1781,7 @@ function sistemDesa(w) {
     d.tani = 0; for (const i of d.ladang) w.ladang[i] = d.kemarau > 0.5 ? 1 : 2 + ((i + w.langkah / TAHUN | 0) & 1);
     if (w.langkah % 40 < TAHUN) nilaiLahan(w, d);
     d.tandus = d.rata < 1.5 && !d.kering ? d.tandus + 1 : 0; // lahan di sekitar desa habis dipetik
-    if ((hidup > kapasitasDesa(d) * C.desa.pecahDi || (d.tandus > 4 && hidup > 19) || (d.rintis > w.langkah && hidup > 22)) && !k.perang && w.orang.size > C.desa.pecahMinDunia && w.desa.size < C.desa.maksDesa) pecahkanDesa(w, d, k);
+    if ((hidup > kapasitasDesa(w, d) * C.desa.pecahDi || (d.tandus > 4 && hidup > 19) || (d.rintis > w.langkah && hidup > 22)) && !k.perang && w.orang.size > C.desa.pecahMinDunia && w.desa.size < maksDesa(w)) pecahkanDesa(w, d, k);
     urusTetangga(w, d, k);
     if (!k.perang) pertimbangkanPerang(w, d, k);
   }
@@ -1792,7 +1794,7 @@ function periksaLapar(w, d, k) {
   if (d.evBanjir && w.langkah - d.tBanjir < 4 * TAHUN) { s.push(d.evBanjir); kata.push('banjir menghanyutkan lumbungnya'); }
   if (d.evPerang && w.langkah - d.tPerang < 4 * TAHUN) { s.push(d.evPerang); kata.push('perang menguras tenaga dan persediaannya'); }
   if (d.tuan) { const t = w.desa.get(d.tuan), q = t && w.orang.get(t.pemimpin); if (q && sifatKini(q)[SERAKAH] > 60) { s.push(d.evTuan); kata.push('upeti kepada {d:' + d.tuan + '} terlalu berat'); } }
-  if (k.warga.length > kapasitasDesa(d) * 0.95) { s.push(d.ev); kata.push('penduduknya, ' + k.warga.length + ' orang, terlalu banyak untuk lahannya'); }
+  if (k.warga.length > kapasitasDesa(w, d) * 0.95) { s.push(d.ev); kata.push('penduduknya, ' + k.warga.length + ' orang, terlalu banyak untuk lahannya'); }
   if (!kata.length && musimKini(w) === 'dingin' && tajamMusim(w, idx(d.x, d.y)) > 0.45) { s.push(d.ev); kata.push('musim dingin menghabiskan persediaannya'); }
   if (!kata.length) { s.push(d.ev); kata.push(d.lahanTani < 0.35 ? 'tanah di sekitarnya miskin' : 'tumbuhan dan buruan di sekitarnya menipis'); }
   d.lapar = d.evLapar = catat(w, { j: 'kelaparan', x: d.x, y: d.y, d: d.id, p: [d.pemimpin], s, pt: 2, teks: '{d:' + d.id + '} dilanda kelaparan.', karena: besar(kata.join(', dan ')) + '.' }); d.tLapar = w.langkah;
@@ -2515,7 +2517,7 @@ function sistemPersekutuan(w) {
 
 /* ---------- Penjelajahan ---------- */
 function sistemJelajah(w, d, k) {
-  const J = C.jelajah, q = pemimpinDesa(w, d); if (!pelabuhan(d) || k.warga.length < 20 || w.desa.size >= C.desa.maksDesa + J.desaTambahan || w.langkah - (d.tLayar || -9999) < J.jeda * TAHUN || w.langkah - w.tJelajah < J.jedaDunia * TAHUN || acak(w) > J.peluang * (0.5 + (q ? sifatKini(q)[BERANI] : 40) / 100) * (d.rintis > w.langkah ? 5 : 1)) return; d.tLayar = w.tJelajah = w.langkah;
+  const J = C.jelajah, q = pemimpinDesa(w, d); if (!pelabuhan(d) || k.warga.length < 20 || w.desa.size >= maksDesa(w) + J.desaTambahan || w.langkah - (d.tLayar || -9999) < J.jeda * TAHUN || w.langkah - w.tJelajah < J.jedaDunia * TAHUN || acak(w) > J.peluang * (0.5 + (q ? sifatKini(q)[BERANI] : 40) / 100) * (d.rintis > w.langkah ? 5 : 1)) return; d.tLayar = w.tJelajah = w.langkah;
   let ketua = null, n = -1; for (const p of k.warga) { const u = umur(w, p); if (p.wafat || u < 20 || u > 48 || p.id === d.pemimpin || !p.pasangan || p.pasangan === d.pemimpin) continue; const s = sifatKini(p), v = s[BERANI] + s[CERDAS] * 0.4 + (p.kerja === 'nelayan' ? 25 : 0) + (p.id === w.pilihan ? 40 : 0) + acak(w) * 25; if (v > n) { n = v; ketua = p; } } if (!ketua) return;
   const t = w.turunan; let pantai = null; for (let i = 0; i < 90; i++) { const x = acakInt(w, L), y = acakInt(w, T), j = idx(x, y); if (w.dasar[j] !== DASAR.DARAT || w.sungai[j] || (t.benua[j] === d.benua && jarak(x, y, d.x, d.y) < J.jauh) || t.luasBenua[t.benua[j]] < J.luasMin || t.jLaut[j] < 2 || t.jLaut[j] > 9 || t.kapSemak[j] < 0.25) continue; let sempit = false, isi = 0; for (const e of w.desa.values()) { if (jarak(e.x, e.y, x, y) < C.desa.jarakAntarDesa) { sempit = true; break; } if (e.benua === t.benua[j]) isi++; } if (sempit || isi >= Math.ceil(t.luasBenua[t.benua[j]] / 450)) continue; const jr = jarak(x, y, d.x, d.y) - t.kapSemak[j] * 12 + (t.benua[j] === d.benua ? 25 : 0); if (!pantai || jr < pantai.jr) pantai = { x, y, jr, baru: t.benua[j] !== d.benua }; }
   const dasar = { p: [ketua.id], s: [d.evTahu[9] || d.ev, d.rintis > w.langkah ? d.evRintis : 0, sebabPilihan(w, ketua.id)], pt: 2 }; d.rintis = 0;
@@ -2754,6 +2756,20 @@ const DUNIA_AWAL = 'Aru Bena Cala Daru Gema Kala Lingga Maru Nala Ome Pala Ranu 
 const namaDunia = benih => { const n = Math.abs(Math.imul(benih | 0, 2654435761 | 0)); return DUNIA_AWAL[n % 16] + DUNIA_AKHIR[(n >>> 5) % 12]; };
 
 /* =====================================================================
+   PERTUMBUHAN: batas penduduk, jumlah desa, dan daya tampung mengikuti tingkat ilmu rata-rata semua desa.
+   Tabel di CONFIG berurutan: batu, bertani, perunggu, besi, layar, mesin, modern.
+   ===================================================================== */
+const diTabel = (tabel, t) => { const i = jepit(Math.floor(t), 0, tabel.length - 1), j = Math.min(i + 1, tabel.length - 1); return tabel[i] + (tabel[j] - tabel[i]) * jepit(t - i, 0, 1); };
+const maksDesa = w => Math.round(diTabel(C.desa.maksDesa, w.tingkat));
+// Desa yang tertinggal hanya sanggup meniru satu tingkat di atas ilmunya sendiri. Tanah yang miskin menampung lebih sedikit orang.
+const kapasitasDesa = (w, d) => Math.max(diTabel(C.desa.kapasitas, Math.min(w.tingkat, tingkatDesa(d) + 1)), C.desa.kapasitasLama[tingkatDesa(d)] * w.sisaLama) * d.daya;
+const tumbuhBaru = () => ({ tingkat: 0, batas: C.manusia.maks[0], sisaLama: 0 });
+function sistemTumbuh(w) { // setahun sekali
+  if (w.langkah % TAHUN) return; let t = 0; for (const d of w.desa.values()) t += tingkatDesa(d); w.tingkat = w.desa.size ? t / w.desa.size : 0; w.sisaLama *= C.tumbuh.pudarLama; if (w.sisaLama < 0.4) w.sisaLama = 0;
+  const tuju = diTabel(C.manusia.maks, w.tingkat); w.batas += jepit(tuju - w.batas, -C.tumbuh.turun, C.tumbuh.naik);
+}
+
+/* =====================================================================
    BENCANA, KEPUNAHAN, DAN LANGKAH WAKTU
    ===================================================================== */
 const daftarDesa = ds => ds.length === 1 ? '{d:' + ds[0].id + '}' : ds.slice(0, -1).map(d => '{d:' + d.id + '}').join(', ') + ' dan {d:' + ds[ds.length - 1].id + '}';
@@ -2803,7 +2819,7 @@ function lepaskanManusia(w, x, y) {
   Object.assign(w, {
     fase: 'hidup', langkah: 0, orang: new Map(), arsip: arsipBaru(), rumah: new Map(), desa: new Map(), desaMati: new Map(), kerajaan: new Map(), hubungan: new Map(), titipan: new Map(), perang: [], kejadian: [],
     ladang: new Uint8Array(N), zonaKering: new Int32Array(NZ), punah: {}, idRumah: 0, idDesa: 0, idKerajaan: 0, idPerang: 0, tanpaSebab: 0, jumlahLahir: 0, jumlahMati: 0,
-    temuPertama: PENEMUAN.map(() => 0), pilihan: 0, daftarPilihan: [], catatanPilihan: catatanBaru(), favorit: [], ...percayaBaru(), ...peradabanBaru(), ...kisahBaru(), pemburu: 0, lahirX: x, lahirY: y,
+    temuPertama: PENEMUAN.map(() => 0), pilihan: 0, daftarPilihan: [], catatanPilihan: catatanBaru(), favorit: [], ...percayaBaru(), ...peradabanBaru(), ...kisahBaru(), ...tumbuhBaru(), pemburu: 0, lahirX: x, lahirY: y,
   });
   for (const j of JENIS_HEWAN) if (jumlahHewan(w, j) <= 0) w.punah[j] = 1; // yang tidak pernah hidup di sini tidak dicatat punah
   w.cuacaG = 0; w.cuaca.fill(0); for (const a of [w.kemarau, w.banjir, w.kemarauDepan, w.banjirDepan]) a.fill(0); // musim-musim pertama tenang
@@ -2822,7 +2838,7 @@ function lepaskanManusia(w, x, y) {
 
 /* ---------- Satu langkah = 3 bulan. Urutannya tetap. Fase berikutnya menambah sistem di sini. ---------- */
 function percayaBaru() { return { bekasPilihan: 0, langitDiam: 0, warisanGaib: null, aliran: new Map(), idAliran: 0, pertanda: null, kometBerikut: 0, doaTerkabul: 0, doaSepi: 0 }; }
-const SISTEM = [langkahAlam, susunKelompok, sistemBencana, perbaruiKebutuhan, sistemPerang, keputusan, kelahiranDanUsia, rawatRumah, sistemDesaBaru, sistemDesa, sistemKerajaan, sistemKepercayaan, sistemPeradaban, sistemKisah, sistemPunah, catatMasaPilihan, sistemManusiaPunah];
+const SISTEM = [langkahAlam, susunKelompok, sistemBencana, perbaruiKebutuhan, sistemPerang, keputusan, kelahiranDanUsia, rawatRumah, sistemDesaBaru, sistemDesa, sistemKerajaan, sistemKepercayaan, sistemPeradaban, sistemKisah, sistemTumbuh, sistemPunah, catatMasaPilihan, sistemManusiaPunah];
 function langkah(w) { if (w.fase !== 'hidup') return false; for (const s of SISTEM) s(w); w.langkah++; return true; }
 
 /* ---------- Simpan dan muat. Data turunan dan arsip kosong dibuang supaya kecil. ---------- */
@@ -2858,12 +2874,15 @@ const NAIK_VERSI = {
     for (let t = 0; t < s.langkah; t += C.rekam.jarak * TAHUN) { const f = [t / TAHUN, 0]; for (const d of [...s.desaMati.values(), ...s.desa.values()]) if (d.berdiri <= t && (!d.runtuh || d.runtuh > t)) f.push(d.id, d.x, d.y, 24, 0, 0); s.rekaman.push(Uint16Array.from(f)); }
     let z = new Map(); for (const e of s.kejadian) if (e.j === 'zaman') { const n = NAMA_ZAMAN.findIndex(x => e.teks.includes('zaman ' + x)); if (n > 0) z.set(e.d + ':' + n, e.t / TAHUN); } for (const f of s.rekaman) for (let i = 2; i < f.length; i += 6) for (let n = 5; n > 0; n--) if (z.has(f[i] + ':' + n) && z.get(f[i] + ':' + n) <= f[0]) { f[i + 4] = n; break; }
   },
+  5: s => { // Fase 6: dunia yang tumbuh. Batasnya mulai dari penduduk yang ada, lalu bergeser pelan ke aturan baru.
+    s.versi = 6; if (!s.nama) s.nama = namaDunia(s.benih); if (!s.arsip) return; Object.assign(s, tumbuhBaru(), { sisaLama: 1 }); let t = 0; for (const d of s.desa.values()) t += tingkatDesa(d); s.tingkat = s.desa.size ? t / s.desa.size : 0; s.batas = Math.max(diTabel(C.manusia.maks, s.tingkat), s.orang.size + 8);
+  },
 };
 function bongkar(s) { if (!s || !s.dasar || s.dasar.length !== N) return null; while (s.versi < CONFIG.versi && NAIK_VERSI[s.versi]) NAIK_VERSI[s.versi](s); if (s.versi !== CONFIG.versi) return null; const w = s; w.turunan = null; hitungTurunan(w); if (w.fase !== 'cipta') susunKelompok(w); return w; }
 // Sidik keadaan dunia, untuk membuktikan dua jalannya simulasi benar-benar sama.
 function sidik(w) {
   let h = 2166136261; const c = v => { h = Math.imul(h ^ (Math.round(v * 1000) | 0), 16777619); }; c(w.rng); c(w.langkah); for (let i = 0; i < N; i++) c(w.semak[i] + w.hutan[i]); for (const j of JENIS_HEWAN) for (let i = 0; i < NS; i++) c(w.hewan[j][i]);
-  if (w.orang) for (const p of w.orang.values()) { c(p.id); c(p.x); c(p.y); c(p.lapar); c(p.sehat); c(p.bekal); c(p.pengaruh); c(p.tahu); c(p.ingatan.length); c(p.mahir); c(JENIS_KERJA.indexOf(p.kerja)); c(p.iman); c(p.aliran); c(p.wabah ? p.wabah.id : 0); } if (w.jalur) { c(w.jalur.size); c(w.wabah.length); c(w.persekutuan.length); } for (let i = 0; i < N; i += 7) c(w.rusak[i]); if (w.legenda) { c(w.legenda.size); c(w.tempat.size); c(w.rekaman.length); for (const l of w.legenda.values()) c(l.tahap); } if (w.kejadian) { c(w.kejadian.length); for (const e of w.kejadian) { c(e.t); c(e.s.length); c(e.teks.length); } } return h >>> 0;
+  if (w.orang) for (const p of w.orang.values()) { c(p.id); c(p.x); c(p.y); c(p.lapar); c(p.sehat); c(p.bekal); c(p.pengaruh); c(p.tahu); c(p.ingatan.length); c(p.mahir); c(JENIS_KERJA.indexOf(p.kerja)); c(p.iman); c(p.aliran); c(p.wabah ? p.wabah.id : 0); } if (w.jalur) { c(w.jalur.size); c(w.wabah.length); c(w.persekutuan.length); } if (w.batas) { c(w.batas); c(w.tingkat); } for (let i = 0; i < N; i += 7) c(w.rusak[i]); if (w.legenda) { c(w.legenda.size); c(w.tempat.size); c(w.rekaman.length); for (const l of w.legenda.values()) c(l.tahap); } if (w.kejadian) { c(w.kejadian.length); for (const e of w.kejadian) { c(e.t); c(e.s.length); c(e.teks.length); } } return h >>> 0;
 }
 
 
@@ -3676,7 +3695,7 @@ function gambarRumah(k, jam) {
 }
 /* Semua sosok disusun dalam satu lembar: tiap orang punya 4 kotak (diam dan melangkah, hadap kanan dan kiri),
    sudah termasuk alat kerjanya. Kotaknya digambar ulang hanya kalau penampilannya berubah. */
-const PETAK_L = 8, PETAK_T = 10, PER_BARIS = 16, MUAT = CONFIG.manusia.maks + 60, lembarSosok = Gambar.kanvas(PER_BARIS * 4 * PETAK_L, Math.ceil(MUAT / PER_BARIS) * PETAK_T), ls = lembarSosok.getContext('2d'); let kotakBebas = [];
+const PETAK_L = 8, PETAK_T = 10, PER_BARIS = 16, MUAT = Math.max(...CONFIG.manusia.maks) + 60, lembarSosok = Gambar.kanvas(PER_BARIS * 4 * PETAK_L, Math.ceil(MUAT / PER_BARIS) * PETAK_T), ls = lembarSosok.getContext('2d'); let kotakBebas = [];
 const kotakUlang = () => { kotakBebas = Array.from({ length: MUAT }, (_, i) => MUAT - 1 - i); };
 function kotak(p, s, u) {
   if (s.kotak == null) { if (!kotakBebas.length) return -1; s.kotak = kotakBebas.pop(); s.rupa = ''; }
