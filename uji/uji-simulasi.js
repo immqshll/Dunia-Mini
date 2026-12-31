@@ -39,6 +39,24 @@ const TUGAS = {
     const jalan = (perBingkai, simpan) => { let w = duniaBaru(benih), n = 0; while (n < total) { for (let i = 0; i < perBingkai && n < total; i++, n++) { pilih(w); Sim.langkah(w); } if (simpan && n % simpan < perBingkai) w = Sim.bongkar(structuredClone(Sim.kemas(w))); } return Sim.sidik(w); };
     return { benih, lambat: jalan(1), sedang: jalan(3), cepat: jalan(16), disimpan: jalan(7, 100) };
   },
+  // Fase 2: sifat menurun dari orang tua, pekerjaan beragam, musim adil, dan favorit tidak mengubah nasib siapa pun.
+  manusia({ benih }) {
+    const w = maju(duniaBaru(benih), 900), a = w.arsip; let n = 0, sx = 0, sy = 0, sxy = 0, sxx = 0, syy = 0, rata = 0, m = 0;
+    for (let i = 1; i < a.n; i++) for (let k = 0; k < 5; k++) { const y = a.sifat[i * 5 + k]; rata += y; m++; if (!a.ayah[i]) continue; const x = (a.sifat[a.ayah[i] * 5 + k] + a.sifat[a.ibu[i] * 5 + k]) / 2; n++; sx += x; sy += y; sxy += x * y; sxx += x * x; syy += y * y; }
+    const kerja = {}; let dewasa = 0, menganggur = 0; for (const p of w.orang.values()) { const u = Sim.umur(w, p); if (u < 18 || u > 60) continue; dewasa++; if (p.kerja) kerja[p.kerja] = (kerja[p.kerja] || 0) + 1; else menganggur++; }
+    // Peluang anak memilih pekerjaan orang tuanya, dibanding peluang memilih pekerjaan itu secara umum.
+    let ikut = 0, semua = 0, dasar = 0; const jumlah = {}; let tot = 0; for (let i = 1; i < a.n; i++) if (a.kerja[i]) { jumlah[a.kerja[i]] = (jumlah[a.kerja[i]] || 0) + 1; tot++; }
+    for (let i = 1; i < a.n; i++) { const j = a.kerja[i], o = a.ayah[i] && a.kerja[a.ayah[i]]; if (!j || !o) continue; semua++; if (j === o) ikut++; dasar += (jumlah[o] || 0) / tot; }
+    const sebelum = Sim.kemas(w), A = Sim.bongkar(structuredClone(sebelum)), B = Sim.bongkar(structuredClone(sebelum)); for (const id of [...B.orang.keys()].slice(0, 10)) B.favorit.push({ id, sejak: B.langkah, kabar: [], potret: null }); maju(A, 60); maju(B, 60);
+    return { korelasi: (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)), rata: rata / m, ragam: Object.keys(kerja).length, terbanyak: Math.max(...Object.values(kerja)) / dewasa, menganggur: menganggur / dewasa, ikut: ikut / semua, dasar: dasar / semua, favoritNetral: Sim.sidik(A) === Sim.sidik(B) };
+  },
+  // Simpanan Fase 1 (versi 1) harus tetap bisa dimuat dan dilanjutkan.
+  versiLama({ benih }) {
+    const s = structuredClone(Sim.kemas(maju(duniaBaru(benih), 300))); s.versi = 1; delete s.favorit; for (const k of ['kerja', 'mahir', 'warisan']) delete s.arsip[k];
+    for (const p of s.orang.values()) for (const k of ['kerja', 'mahir', 'alasanKerja']) delete p[k]; for (const d of s.desa.values()) for (const k of ['perkakas', 'obat', 'jaga', 'rata', 'sumber']) delete d[k];
+    const w = Sim.bongkar(s); if (!w) return { ok: false }; const n = w.orang.size; maju(w, 100); let rusak = 0; for (const p of w.orang.values()) if (!Number.isFinite(p.sehat + p.lapar + p.mahir + p.bekal)) rusak++; for (const d of w.desa.values()) if (!Number.isFinite(d.lumbung + d.perkakas + d.obat + d.jaga + d.rata)) rusak++;
+    return { ok: w.versi === CONFIG.versi && n > 20 && w.orang.size > 20 && !rusak && [...w.orang.values()].some(p => p.kerja) };
+  },
   // Anugerah yang sama pada dua sifat yang berlawanan, dimulai dari dunia yang persis sama.
   anugerah({ benih, varian }) {
     const dasar = Sim.kemas(maju(duniaBaru(benih), 900 + benih % 3 * 60));
@@ -59,7 +77,7 @@ else (async () => {
     for (let i = 0; i < jumlah; i++) { const p = new Worker(__filename); const beri = () => { if (n < daftar.length) { p.kini = n; p.postMessage(daftar[n++]); } else p.terminate(); }; p.on('message', h => { hasil[p.kini] = h; if (++k === daftar.length) { p.terminate(); selesai(hasil); } else beri(); }); p.on('error', gagal); beri(); }
   });
   let gagal = 0; const cek = (ok, teks) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + teks); if (!ok) gagal++; };
-  const pilih = (process.argv[2] || 'tahan,sama,anugerah').split(',');
+  const pilih = (process.argv[2] || 'tahan,sama,manusia,anugerah').split(',');
 
   if (pilih.includes('tahan')) {
     const d = []; for (let i = 1; i <= 16; i++) d.push({ jenisTugas: 'tahan', benih: 100 + i }); for (const iklim of [[40, 45], [75, 50], [55, 80], [35, 60]]) for (let i = 1; i <= 2; i++) d.push({ jenisTugas: 'tahan', benih: 200 + i, iklim });
@@ -73,6 +91,12 @@ else (async () => {
   if (pilih.includes('sama')) {
     const h = await antre([1, 2, 3, 4].map(benih => ({ jenisTugas: 'sama', benih })));
     cek(h.every(x => x.lambat === x.sedang && x.sedang === x.cepat), 'Hasil sama di semua kecepatan (' + h.map(x => x.lambat).join(', ') + ')'); cek(h.every(x => x.lambat === x.disimpan), 'Hasil sama setelah disimpan dan dimuat berkali-kali');
+  }
+  if (pilih.includes('manusia')) {
+    const h = await antre([1, 2, 3, 4].map(benih => ({ jenisTugas: 'manusia', benih }))), v = await antre([5, 6].map(benih => ({ jenisTugas: 'versiLama', benih }))), kata = f => h.map(f).join(', ');
+    cek(h.every(x => x.korelasi > 0.35 && x.korelasi < 0.65), 'Sifat menurun dari orang tua, tetapi tidak menyalin (korelasi ' + kata(x => x.korelasi.toFixed(2)) + ')'); cek(h.every(x => Math.abs(x.rata - 50) < 4), 'Rata-rata sifat tidak melenceng selama 900 tahun (' + kata(x => x.rata.toFixed(1)) + ')');
+    cek(h.every(x => x.ragam >= 6 && x.terbanyak < 0.75), 'Pekerjaan beragam (' + kata(x => x.ragam) + ' jenis, yang terbanyak ' + kata(x => Math.round(x.terbanyak * 100) + '%') + ')'); cek(h.every(x => x.menganggur < 0.08), 'Hampir semua orang dewasa punya pekerjaan'); cek(h.every(x => x.ikut > x.dasar * 1.2), 'Anak lebih sering mengikuti pekerjaan ayahnya (' + kata(x => Math.round(x.ikut * 100) + '% lawan ' + Math.round(x.dasar * 100) + '%') + ')');
+    const M = CONFIG.musim, rata = o => Object.values(o).every(a => Math.abs(a.reduce((x, y) => x + y) / 4 - 1) < 0.02); cek(rata(M.empat) && rata(M.tropis), 'Rata-rata pengaruh musim dalam setahun tetap 1'); cek(h.every(x => x.favoritNetral), 'Menandai favorit tidak mengubah jalannya dunia'); cek(v.every(x => x.ok), 'Dunia yang disimpan di Fase 1 tetap bisa dilanjutkan');
   }
   if (pilih.includes('anugerah')) {
     const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 24;
