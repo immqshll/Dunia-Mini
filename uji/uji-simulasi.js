@@ -1,0 +1,89 @@
+// Uji simulasi Dunia Mini tanpa peramban. Jalankan: node uji/uji-simulasi.js
+// Kode simulasi diambil langsung dari index.html, jadi yang diuji sama dengan yang dimainkan.
+const fs = require('fs'), path = require('path');
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+
+function muat() {
+  const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const ambil = id => h.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>'))[1];
+  return new Function(ambil('konfigurasi') + ambil('simulasi') + ';return { Sim, CONFIG };')();
+}
+const { Sim, CONFIG } = muat();
+
+function duniaBaru(benih, iklim) {
+  const w = Sim.buatDunia(benih); Sim.buatAlamAcak(w);
+  if (iklim) { Sim.aturIklim(w, iklim[0], iklim[1]); for (let i = 0; i < 400; i++) Sim.langkahAlam(w); }
+  let b = null;
+  for (let y = 4; y < 124; y += 3) for (let x = 4; x < 124; x += 3) { const n = Sim.nilaiTempat(w, x, y); if (n.boleh && (!b || n.skor > b.skor)) b = { x, y, skor: n.skor }; }
+  Sim.lepaskanManusia(w, b.x, b.y); return w;
+}
+const maju = (w, tahun) => { for (let i = 0; i < tahun * 4 && w.fase === 'hidup'; i++) Sim.langkah(w); return w; };
+
+const TUGAS = {
+  // Dunia layak huni bertahan 1.000 tahun, dan semua kejadiannya punya sebab yang bisa ditelusuri sampai awal.
+  tahan({ benih, iklim }) {
+    const w = maju(duniaBaru(benih, iklim), 1000); let putus = 0, maksOrang = 0;
+    for (const e of w.kejadian) {
+      if (e.j === 'dunia') continue; if (!e.s.length || !e.karena) { putus++; continue; }
+      let i = e, n = 0; const pernah = new Set(); while (i && i.j !== 'dunia' && n++ < 5000) { if (pernah.has(i.id)) { i = null; break; } pernah.add(i.id); i = Sim.kejadian(w, i.s[0]); } if (!i || i.j !== 'dunia') putus++;
+      for (const s of e.s) if (!Sim.kejadian(w, s) || Sim.kejadian(w, s).t > e.t) putus++;
+    }
+    maksOrang = w.orang.size; return { benih, iklim, hidup: w.fase === 'hidup', orang: maksOrang, kejadian: w.kejadian.length, putus, tanpaSebab: w.tanpaSebab };
+  },
+  // Hasil sama walau langkahnya dikelompokkan seperti kecepatan berbeda, dan walau disimpan lalu dimuat.
+  sama({ benih }) {
+    const total = 1200, pilih = w => { if (w.langkah === 200) { const p = [...w.orang.values()].find(p => Sim.umur(w, p) > 18); Sim.beriAnugerah(w, p.id, 'ilham'); } };
+    const jalan = (perBingkai, simpan) => { let w = duniaBaru(benih), n = 0; while (n < total) { for (let i = 0; i < perBingkai && n < total; i++, n++) { pilih(w); Sim.langkah(w); } if (simpan && n % simpan < perBingkai) w = Sim.bongkar(structuredClone(Sim.kemas(w))); } return Sim.sidik(w); };
+    return { benih, lambat: jalan(1), sedang: jalan(3), cepat: jalan(16), disimpan: jalan(7, 100) };
+  },
+  // Anugerah yang sama pada dua sifat yang berlawanan, dimulai dari dunia yang persis sama.
+  anugerah({ benih, varian }) {
+    const dasar = Sim.kemas(maju(duniaBaru(benih), 420 + benih % 3 * 160));
+    return varian.map(({ jenis, sifat }) => {
+      const w = Sim.bongkar(structuredClone(dasar)), p = [...w.orang.values()].filter(p => p.desa && Sim.umur(w, p) >= 19 && Sim.umur(w, p) <= 25).sort((a, b) => a.id - b.id)[benih % 5];
+      for (const [i, v] of sifat) { p.sifat[i] = v; w.arsip.sifat[p.id * 5 + i] = v; }
+      Sim.beriAnugerah(w, p.id, jenis); let i = 0; while (w.pilihan && i++ < 500) Sim.langkah(w);
+      const c = w.daftarPilihan[0].catatan, o = Sim.dataOrang(w, p.id);
+      return { umur: (w.langkah - o.lahir) / 4, temu: c.menemukan.length, ajar: c.mengajar, tolong: o.hitung[0], curi: o.hitung[1], kelahi: o.hitung[2], damaikan: o.hitung[5], bunuh: o.hitung[6], pimpin: c.memimpin / 4, satukan: c.menyatukan, dorongPerang: c.perang, cegahPerang: c.cegah, akhiriPerang: c.damai, berontak: c.berontak, dimanfaatkan: c.dimanfaatkan, bantuan: c.bantuan, kerajaan: c.kerajaan };
+    });
+  },
+};
+
+if (!isMainThread) { parentPort.on('message', t => parentPort.postMessage(TUGAS[t.jenisTugas](t))); }
+else (async () => {
+  const antre = (daftar) => new Promise((selesai, gagal) => {
+    const hasil = new Array(daftar.length); let n = 0, k = 0; const jumlah = Math.min(Math.max(2, require('os').cpus().length), daftar.length);
+    for (let i = 0; i < jumlah; i++) { const p = new Worker(__filename); const beri = () => { if (n < daftar.length) { p.kini = n; p.postMessage(daftar[n++]); } else p.terminate(); }; p.on('message', h => { hasil[p.kini] = h; if (++k === daftar.length) { p.terminate(); selesai(hasil); } else beri(); }); p.on('error', gagal); beri(); }
+  });
+  let gagal = 0; const cek = (ok, teks) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + teks); if (!ok) gagal++; };
+  const pilih = (process.argv[2] || 'tahan,sama,anugerah').split(',');
+
+  if (pilih.includes('tahan')) {
+    const d = []; for (let i = 1; i <= 16; i++) d.push({ jenisTugas: 'tahan', benih: 100 + i }); for (const iklim of [[40, 45], [75, 50], [55, 80], [35, 60]]) for (let i = 1; i <= 2; i++) d.push({ jenisTugas: 'tahan', benih: 200 + i, iklim });
+    const h = await antre(d), biasa = h.slice(0, 16), lain = h.slice(16);
+    cek(biasa.filter(x => x.hidup).length >= 14, 'Iklim bawaan bertahan 1.000 tahun: ' + biasa.filter(x => x.hidup).length + ' dari 16 dunia');
+    cek(lain.filter(x => x.hidup).length >= 6, 'Iklim lain yang layak huni bertahan 1.000 tahun: ' + lain.filter(x => x.hidup).length + ' dari 8 dunia');
+    cek(h.every(x => !x.putus && !x.tanpaSebab), 'Semua kejadian punya sebab sampai ke penciptaan: ' + h.reduce((a, x) => a + x.kejadian, 0) + ' kejadian, ' + h.reduce((a, x) => a + x.putus + x.tanpaSebab, 0) + ' tanpa sebab');
+    cek(h.every(x => x.orang <= CONFIG.manusia.maks), 'Penduduk tidak pernah melebihi ' + CONFIG.manusia.maks);
+  }
+  if (pilih.includes('sama')) {
+    const h = await antre([1, 2, 3, 4].map(benih => ({ jenisTugas: 'sama', benih })));
+    cek(h.every(x => x.lambat === x.sedang && x.sedang === x.cepat), 'Hasil sama di semua kecepatan (' + h.map(x => x.lambat).join(', ') + ')'); cek(h.every(x => x.lambat === x.disimpan), 'Hasil sama setelah disimpan dan dimuat berkali-kali');
+  }
+  if (pilih.includes('anugerah')) {
+    const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 28;
+    const pasangan = [
+      ['ilham', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'ajar'],
+      ['wibawa', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'satukan'],
+      ['keberanian', 'welas asih', [[WELAS, 90], [SERAKAH, 20]], 'kejam', [[WELAS, 10], [SERAKAH, 80]], 'tolong'],
+      ['welas', 'berani', [[BERANI, 85]], 'penakut', [[BERANI, 10]], 'dimanfaatkan'],
+      ['umur', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'pemarah', [[WELAS, 10], [BERANI, 90], [TAAT, 10]], 'kelahi'],
+    ];
+    const varian = pasangan.flatMap(([jenis, , a, , b]) => [{ jenis, sifat: a }, { jenis, sifat: b }]), h = await antre(Array.from({ length: N }, (_, i) => ({ jenisTugas: 'anugerah', benih: 300 + i, varian })));
+    pasangan.forEach(([jenis, na, , nb, , kunci], i) => {
+      const rata = k => { const o = {}; for (const v of h) for (const q in v[i * 2 + k]) o[q] = (o[q] || 0) + v[i * 2 + k][q] / N; return o; }, A = rata(0), B = rata(1), beda = Object.keys(A).filter(q => Math.abs(A[q] - B[q]) > 0.12 && Math.max(A[q], B[q]) > 1.35 * Math.min(A[q], B[q]));
+      cek(beda.includes(kunci), 'Anugerah ' + jenis + ' berbeda akibatnya: ' + na + ' lawan ' + nb); console.log('         ' + Object.keys(A).filter(q => Math.max(A[q], B[q]) > 0.04).map(q => q + ' ' + A[q].toFixed(1) + '/' + B[q].toFixed(1) + (beda.includes(q) ? '*' : '')).join(', '));
+    });
+  }
+  console.log(gagal ? gagal + ' uji gagal.' : 'Semua uji lulus.'); process.exit(gagal ? 1 : 0);
+})();
