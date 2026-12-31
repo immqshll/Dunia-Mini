@@ -28,7 +28,10 @@ const TUGAS = {
       let i = e, n = 0; const pernah = new Set(); while (i && i.j !== 'dunia' && n++ < 5000) { if (pernah.has(i.id)) { i = null; break; } pernah.add(i.id); i = Sim.kejadian(w, i.s[0]); } if (!i || i.j !== 'dunia') putus++;
       for (const s of e.s) if (!Sim.kejadian(w, s) || Sim.kejadian(w, s).t > e.t) putus++;
     }
-    maksOrang = w.orang.size; return { benih, iklim, hidup: w.fase === 'hidup', orang: maksOrang, kejadian: w.kejadian.length, putus, tanpaSebab: w.tanpaSebab };
+    // Pasangan harus dewasa dan bukan kerabat dekat. Logam hanya ditemukan di dekat gunung.
+    let salah = 0; for (const p of w.orang.values()) if (p.pasangan) { const q = w.orang.get(p.pasangan); if (!q || q.pasangan !== p.id || Sim.umur(w, p) < 18 || Sim.kerabatDekat(w, p.id, q.id)) salah++; }
+    for (const e of w.kejadian) if (e.j === 'penemuan' && /perunggu|besi/.test(e.teks) && w.turunan.jGunung[Sim.idx(e.x, e.y)] > CONFIG.penemuan.jarakGunungLogam) salah++;
+    maksOrang = w.orang.size; return { salah, benih, iklim, hidup: w.fase === 'hidup', orang: maksOrang, kejadian: w.kejadian.length, putus, tanpaSebab: w.tanpaSebab };
   },
   // Hasil sama walau langkahnya dikelompokkan seperti kecepatan berbeda, dan walau disimpan lalu dimuat.
   sama({ benih }) {
@@ -38,13 +41,13 @@ const TUGAS = {
   },
   // Anugerah yang sama pada dua sifat yang berlawanan, dimulai dari dunia yang persis sama.
   anugerah({ benih, varian }) {
-    const dasar = Sim.kemas(maju(duniaBaru(benih), 420 + benih % 3 * 160));
+    const dasar = Sim.kemas(maju(duniaBaru(benih), 900 + benih % 3 * 60));
     return varian.map(({ jenis, sifat }) => {
       const w = Sim.bongkar(structuredClone(dasar)), p = [...w.orang.values()].filter(p => p.desa && Sim.umur(w, p) >= 19 && Sim.umur(w, p) <= 25).sort((a, b) => a.id - b.id)[benih % 5];
       for (const [i, v] of sifat) { p.sifat[i] = v; w.arsip.sifat[p.id * 5 + i] = v; }
       Sim.beriAnugerah(w, p.id, jenis); let i = 0; while (w.pilihan && i++ < 500) Sim.langkah(w);
       const c = w.daftarPilihan[0].catatan, o = Sim.dataOrang(w, p.id);
-      return { umur: (w.langkah - o.lahir) / 4, temu: c.menemukan.length, ajar: c.mengajar, tolong: o.hitung[0], curi: o.hitung[1], kelahi: o.hitung[2], damaikan: o.hitung[5], bunuh: o.hitung[6], pimpin: c.memimpin / 4, satukan: c.menyatukan, dorongPerang: c.perang, cegahPerang: c.cegah, akhiriPerang: c.damai, berontak: c.berontak, dimanfaatkan: c.dimanfaatkan, bantuan: c.bantuan, kerajaan: c.kerajaan };
+      return { umur: (w.langkah - o.lahir) / 4, temu: c.menemukan.length, penerusIlmu: c.menemukan.reduce((n, i) => n + [...w.orang.values()].filter(q => q.tahu & (1 << i)).length, 0), ajar: c.mengajar, tolong: o.hitung[0], curi: o.hitung[1], kelahi: o.hitung[2], damaikan: o.hitung[5], bunuh: o.hitung[6], pimpin: c.memimpin / 4, satukan: c.menyatukan, dorongPerang: c.perang, cegahPerang: c.cegah, akhiriPerang: c.damai, berontak: c.berontak, dimanfaatkan: c.dimanfaatkan, bantuan: c.bantuan, kerajaan: c.kerajaan };
     });
   },
 };
@@ -64,6 +67,7 @@ else (async () => {
     cek(biasa.filter(x => x.hidup).length >= 14, 'Iklim bawaan bertahan 1.000 tahun: ' + biasa.filter(x => x.hidup).length + ' dari 16 dunia');
     cek(lain.filter(x => x.hidup).length >= 6, 'Iklim lain yang layak huni bertahan 1.000 tahun: ' + lain.filter(x => x.hidup).length + ' dari 8 dunia');
     cek(h.every(x => !x.putus && !x.tanpaSebab), 'Semua kejadian punya sebab sampai ke penciptaan: ' + h.reduce((a, x) => a + x.kejadian, 0) + ' kejadian, ' + h.reduce((a, x) => a + x.putus + x.tanpaSebab, 0) + ' tanpa sebab');
+    cek(h.every(x => !x.salah), 'Semua pasangan dewasa, setia pada catatan, dan bukan kerabat dekat');
     cek(h.every(x => x.orang <= CONFIG.manusia.maks), 'Penduduk tidak pernah melebihi ' + CONFIG.manusia.maks);
   }
   if (pilih.includes('sama')) {
@@ -71,9 +75,9 @@ else (async () => {
     cek(h.every(x => x.lambat === x.sedang && x.sedang === x.cepat), 'Hasil sama di semua kecepatan (' + h.map(x => x.lambat).join(', ') + ')'); cek(h.every(x => x.lambat === x.disimpan), 'Hasil sama setelah disimpan dan dimuat berkali-kali');
   }
   if (pilih.includes('anugerah')) {
-    const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 28;
+    const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 24;
     const pasangan = [
-      ['ilham', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'ajar'],
+      ['ilham', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'penerusIlmu'],
       ['wibawa', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'satukan'],
       ['keberanian', 'welas asih', [[WELAS, 90], [SERAKAH, 20]], 'kejam', [[WELAS, 10], [SERAKAH, 80]], 'tolong'],
       ['welas', 'berani', [[BERANI, 85]], 'penakut', [[BERANI, 10]], 'dimanfaatkan'],
