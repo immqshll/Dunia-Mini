@@ -50,11 +50,24 @@ const TUGAS = {
     const sebelum = Sim.kemas(w), A = Sim.bongkar(structuredClone(sebelum)), B = Sim.bongkar(structuredClone(sebelum)); for (const id of [...B.orang.keys()].slice(0, 10)) B.favorit.push({ id, sejak: B.langkah, kabar: [], potret: null }); maju(A, 60); maju(B, 60);
     return { korelasi: (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)), rata: rata / m, ragam: Object.keys(kerja).length, terbanyak: Math.max(...Object.values(kerja)) / dewasa, menganggur: menganggur / dewasa, ikut: ikut / semua, dasar: dasar / semua, favoritNetral: Sim.sidik(A) === Sim.sidik(B) };
   },
+  // Fase 3: aturan satu orang pilihan tetap berlaku, dan ajaran hidup dengan sendirinya.
+  percaya({ benih }) {
+    const w = duniaBaru(benih), J = Object.keys(Sim.ANUGERAH), T = Object.keys(Sim.MIMPI), n = { terima: 0, tolak: 0, warisan: 0, cabut: 0 }; let b = benih * 7919 + 11, g = 0, langgar = 0; const r = () => ((b = Math.imul(b, 48271) % 2147483647) & 2147483647) / 2147483647;
+    for (let i = 0; i < 1100 * 4 && w.fase === 'hidup'; i++) {
+      Sim.langkah(w); if ([...w.orang.values()].filter(p => p.anugerah).length > (w.pilihan ? 1 : 0)) langgar++; if (w.pilihan && w.bekasPilihan) langgar++; if (i % 4 || i < 300) continue;
+      const kandidat = [...w.orang.values()].filter(p => p.desa && !p.menolak && Sim.umur(w, p) > 17 && Sim.umur(w, p) < 27), c = kandidat[Math.floor(r() * kandidat.length)];
+      if (!Sim.bolehMemilih(w)) { if (c && (Sim.tawarkanAnugerah(w, c.id, 'ilham') || Sim.beriAnugerah(w, c.id, 'ilham') || Sim.terimaWarisan(w))) langgar++; }
+      else if (w.warisanGaib && r() < 0.7) { const h = Sim.terimaWarisan(w); if (h === 'terima') { n.warisan++; if (w.daftarPilihan[w.daftarPilihan.length - 1].kuat >= 1) langgar++; } else if (h) n.tolak++; }
+      else if (c && r() < 0.5) { const h = Sim.tawarkanAnugerah(w, c.id, J[g++ % J.length]); if (h) n[h]++; if (h === 'tolak' && Sim.tawarkanAnugerah(w, c.id, 'ilham')) langgar++; }
+      if (Sim.bolehBermimpi(w)) Sim.kirimMimpi(w, T[Math.floor(r() * T.length)]); if (w.pilihan && r() < 0.004) { Sim.cabutAnugerah(w); n.cabut++; }
+    }
+    const h = {}; for (const e of w.kejadian) h[e.j] = (h[e.j] || 0) + 1; return { ...n, langgar, hidup: w.fase === 'hidup', tanpaSebab: w.tanpaSebab, sama: Sim.sidik(Sim.bongkar(structuredClone(Sim.kemas(w)))) === Sim.sidik(w), ajaran: h.ajaran || 0, melenceng: h.melenceng || 0, aliran: h.aliran || 0, altar: h.altar || 0, keraguan: h.keraguan || 0, kehilangan: h.kehilangan || 0, pertanda: h.pertanda || 0, tafsir: h.tafsir || 0, terkabul: w.doaTerkabul, sepi: w.doaSepi };
+  },
   // Simpanan Fase 1 (versi 1) harus tetap bisa dimuat dan dilanjutkan.
   versiLama({ benih }) {
-    const s = structuredClone(Sim.kemas(maju(duniaBaru(benih), 300))); s.versi = 1; delete s.favorit; for (const k of ['kerja', 'mahir', 'warisan']) delete s.arsip[k];
-    for (const p of s.orang.values()) for (const k of ['kerja', 'mahir', 'alasanKerja']) delete p[k]; for (const d of s.desa.values()) for (const k of ['perkakas', 'obat', 'jaga', 'rata', 'sumber']) delete d[k];
-    const w = Sim.bongkar(s); if (!w) return { ok: false }; const n = w.orang.size; maju(w, 100); let rusak = 0; for (const p of w.orang.values()) if (!Number.isFinite(p.sehat + p.lapar + p.mahir + p.bekal)) rusak++; for (const d of w.desa.values()) if (!Number.isFinite(d.lumbung + d.perkakas + d.obat + d.jaga + d.rata)) rusak++;
+    const s = structuredClone(Sim.kemas(maju(duniaBaru(benih), 300))); s.versi = 1; for (const k of ['favorit', 'aliran', 'idAliran', 'bekasPilihan', 'langitDiam', 'warisanGaib', 'pertanda', 'kometBerikut', 'kemarauDepan', 'banjirDepan']) delete s[k]; for (const k of ['kerja', 'mahir', 'warisan', 'iman', 'aliran']) delete s.arsip[k];
+    for (const p of s.orang.values()) for (const k of ['kerja', 'mahir', 'alasanKerja', 'iman', 'aliran', 'doa', 'gKuat', 'mimpi']) delete p[k]; for (const d of s.desa.values()) for (const k of ['perkakas', 'obat', 'jaga', 'rata', 'sumber', 'gantung', 'altar', 'siaga', 'senjata']) delete d[k];
+    const w = Sim.bongkar(s); if (!w) return { ok: false }; const n = w.orang.size; maju(w, 100); let rusak = 0; for (const p of w.orang.values()) if (!Number.isFinite(p.sehat + p.lapar + p.mahir + p.bekal + p.iman)) rusak++; for (const d of w.desa.values()) if (!Number.isFinite(d.lumbung + d.perkakas + d.obat + d.jaga + d.rata + d.gantung + d.senjata)) rusak++;
     return { ok: w.versi === CONFIG.versi && n > 20 && w.orang.size > 20 && !rusak && [...w.orang.values()].some(p => p.kerja) };
   },
   // Anugerah yang sama pada dua sifat yang berlawanan, dimulai dari dunia yang persis sama.
@@ -63,9 +76,10 @@ const TUGAS = {
     return varian.map(({ jenis, sifat }) => {
       const w = Sim.bongkar(structuredClone(dasar)), p = [...w.orang.values()].filter(p => p.desa && Sim.umur(w, p) >= 19 && Sim.umur(w, p) <= 25).sort((a, b) => a.id - b.id)[benih % 5];
       for (const [i, v] of sifat) { p.sifat[i] = v; w.arsip.sifat[p.id * 5 + i] = v; }
-      Sim.beriAnugerah(w, p.id, jenis); let i = 0; while (w.pilihan && i++ < 500) Sim.langkah(w);
+      if (jenis === 'pencerita') { const q = [...w.orang.values()].find(q => q !== p && q.desa === p.desa && !p.anak.includes(q.id)); p.ingatan.push({ j: 'dendam', ke: q.id, desa: 0, kuat: 70, t: w.langkah, waris: 0, per: { ev: w.evManusia } }); }
+      Sim.beriAnugerah(w, p.id, jenis); const tema = Object.keys(Sim.MIMPI); let i = 0; while (w.pilihan && i++ < 500) { if (jenis === 'mimpi' && Sim.bolehBermimpi(w)) Sim.kirimMimpi(w, tema[i % tema.length]); Sim.langkah(w); }
       const c = w.daftarPilihan[0].catatan, o = Sim.dataOrang(w, p.id);
-      return { umur: (w.langkah - o.lahir) / 4, temu: c.menemukan.length, penerusIlmu: c.menemukan.reduce((n, i) => n + [...w.orang.values()].filter(q => q.tahu & (1 << i)).length, 0), ajar: c.mengajar, tolong: o.hitung[0], curi: o.hitung[1], kelahi: o.hitung[2], damaikan: o.hitung[5], bunuh: o.hitung[6], pimpin: c.memimpin / 4, satukan: c.menyatukan, dorongPerang: c.perang, cegahPerang: c.cegah, akhiriPerang: c.damai, berontak: c.berontak, dimanfaatkan: c.dimanfaatkan, bantuan: c.bantuan, kerajaan: c.kerajaan };
+      return { umur: (w.langkah - o.lahir) / 4, temu: c.menemukan.length, penerusIlmu: c.menemukan.reduce((n, i) => n + [...w.orang.values()].filter(q => q.tahu & (1 << i)).length, 0), ajar: c.mengajar, tolong: o.hitung[0], curi: o.hitung[1], kelahi: o.hitung[2], damaikan: o.hitung[5], bunuh: o.hitung[6], pimpin: c.memimpin / 4, satukan: c.menyatukan, dorongPerang: c.perang, cegahPerang: c.cegah, akhiriPerang: c.damai, berontak: c.berontak, dimanfaatkan: c.dimanfaatkan, bantuan: c.bantuan, kerajaan: c.kerajaan, mimpiKeliru: c.mimpi ? c.keliru / c.mimpi : 0, murid: c.murid, jual: c.jual, ceritaDamai: c.cerita.damai, ceritaBara: c.cerita.bara, didengar: c.terbukti, timbun: c.timbun };
     });
   },
 };
@@ -77,7 +91,7 @@ else (async () => {
     for (let i = 0; i < jumlah; i++) { const p = new Worker(__filename); const beri = () => { if (n < daftar.length) { p.kini = n; p.postMessage(daftar[n++]); } else p.terminate(); }; p.on('message', h => { hasil[p.kini] = h; if (++k === daftar.length) { p.terminate(); selesai(hasil); } else beri(); }); p.on('error', gagal); beri(); }
   });
   let gagal = 0; const cek = (ok, teks) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + teks); if (!ok) gagal++; };
-  const pilih = (process.argv[2] || 'tahan,sama,manusia,anugerah').split(',');
+  const pilih = (process.argv[2] || 'tahan,sama,manusia,percaya,anugerah').split(',');
 
   if (pilih.includes('tahan')) {
     const d = []; for (let i = 1; i <= 16; i++) d.push({ jenisTugas: 'tahan', benih: 100 + i }); for (const iklim of [[40, 45], [75, 50], [55, 80], [35, 60]]) for (let i = 1; i <= 2; i++) d.push({ jenisTugas: 'tahan', benih: 200 + i, iklim });
@@ -98,14 +112,24 @@ else (async () => {
     cek(h.every(x => x.ragam >= 6 && x.terbanyak < 0.75), 'Pekerjaan beragam (' + kata(x => x.ragam) + ' jenis, yang terbanyak ' + kata(x => Math.round(x.terbanyak * 100) + '%') + ')'); cek(h.every(x => x.menganggur < 0.08), 'Hampir semua orang dewasa punya pekerjaan'); cek(h.every(x => x.ikut > x.dasar * 1.2), 'Anak lebih sering mengikuti pekerjaan ayahnya (' + kata(x => Math.round(x.ikut * 100) + '% lawan ' + Math.round(x.dasar * 100) + '%') + ')');
     const M = CONFIG.musim, rata = o => Object.values(o).every(a => Math.abs(a.reduce((x, y) => x + y) / 4 - 1) < 0.02); cek(rata(M.empat) && rata(M.tropis), 'Rata-rata pengaruh musim dalam setahun tetap 1'); cek(h.every(x => x.favoritNetral), 'Menandai favorit tidak mengubah jalannya dunia'); cek(v.every(x => x.ok), 'Dunia yang disimpan di Fase 1 tetap bisa dilanjutkan');
   }
+  if (pilih.includes('percaya')) {
+    const h = await antre([11, 12, 13, 14, 15, 16].map(benih => ({ jenisTugas: 'percaya', benih }))), J = k => h.reduce((a, x) => a + x[k], 0), semua = k => h.map(x => x[k]).join(', ');
+    cek(h.every(x => !x.langgar), 'Tidak pernah ada dua orang pilihan, juga setelah ditolak, dicabut, atau diturunkan'); cek(J('tolak') > 0 && J('cabut') > 0 && J('warisan') > 0, 'Anugerah pernah diterima ' + J('terima') + ', ditolak ' + J('tolak') + ', dicabut ' + J('cabut') + ', dan turun ke anak ' + J('warisan') + ' kali');
+    cek(h.every(x => x.hidup && !x.tanpaSebab && x.sama), 'Dunia bertahan, semua kejadian kepercayaan punya sebab, dan simpanannya utuh'); cek(h.every(x => x.ajaran > 0 && x.melenceng > 0) && J('aliran') > 0, 'Ajaran lahir (' + semua('ajaran') + '), melenceng (' + semua('melenceng') + '), dan pecah menjadi aliran (' + semua('aliran') + ')');
+    cek(J('altar') > 0 && J('keraguan') > 0 && J('kehilangan') > 0, 'Pemujaan ' + J('altar') + ', keraguan ' + J('keraguan') + ', dan desa yang terlalu bergantung ' + J('kehilangan') + ' kejadian'); cek(h.every(x => x.terkabul > 100 && x.sepi > 100), 'Sebagian doa terjawab dan sebagian tidak (' + J('terkabul') + ' lawan ' + J('sepi') + ')'); cek(h.every(x => x.pertanda > 10 && x.tafsir > 10), 'Pertanda langit muncul sendiri dan ditafsirkan berbeda-beda (' + J('pertanda') + ' pertanda, ' + J('tafsir') + ' tafsir)');
+  }
   if (pilih.includes('anugerah')) {
-    const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 24;
+    const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 16;
     const pasangan = [
       ['ilham', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'penerusIlmu'],
       ['wibawa', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'serakah', [[WELAS, 10], [SERAKAH, 90]], 'satukan'],
       ['keberanian', 'welas asih', [[WELAS, 90], [SERAKAH, 20]], 'kejam', [[WELAS, 10], [SERAKAH, 80]], 'tolong'],
       ['welas', 'berani', [[BERANI, 85]], 'penakut', [[BERANI, 10]], 'dimanfaatkan'],
       ['umur', 'welas asih', [[WELAS, 90], [SERAKAH, 10]], 'pemarah', [[WELAS, 10], [BERANI, 90], [TAAT, 10]], 'kelahi'],
+      ['mimpi', 'cerdas', [[CERDAS, 95], [WELAS, 80], [BERANI, 45], [TAAT, 80]], 'kurang cerdas', [[CERDAS, 5], [WELAS, 15], [BERANI, 85], [TAAT, 15]], 'mimpiKeliru'],
+      ['terampil', 'welas asih', [[WELAS, 85], [SERAKAH, 20]], 'serakah', [[WELAS, 15], [SERAKAH, 90], [BERANI, 40]], 'jual'],
+      ['pencerita', 'welas asih', [[WELAS, 90]], 'pendendam', [[WELAS, 10], [CERDAS, 40]], 'ceritaBara'],
+      ['firasat', 'welas asih', [[WELAS, 85], [SERAKAH, 20], [BERANI, 60]], 'serakah', [[WELAS, 15], [SERAKAH, 90], [BERANI, 60]], 'timbun'],
     ];
     const varian = pasangan.flatMap(([jenis, , a, , b]) => [{ jenis, sifat: a }, { jenis, sifat: b }]), h = await antre(Array.from({ length: N }, (_, i) => ({ jenisTugas: 'anugerah', benih: 300 + i, varian })));
     pasangan.forEach(([jenis, na, , nb, , kunci], i) => {
