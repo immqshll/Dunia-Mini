@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dunia Mini</title>
+<meta name="claude:search" content="Dunia Mini adalah game simulasi dewa 2D bergaya piksel dalam bahasa Indonesia, mirip WorldBox. Pemain melukis alam, melepas 20 manusia, memberi anugerah kepada satu orang pilihan, lalu menyaksikan desa, penemuan, perang, dan kerajaan lahir sendiri selama ribuan tahun.">
+<meta name="theme-color" content="#2b1d16">
+<style>
+:root{
+  --tanah:#2b1d16; --tanah2:#3b2a20; --tanah3:#553c2c; --garis:#77563f;
+  --tulang:#f6ecd9; --pudar:#cdb99c; --langit:#74e3d5; --langit-tua:#12423f;
+  --bara:#ff7a55; --padi:#f0c95a; --daun:#8cc65a;
+  --sudut:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  --atas:env(safe-area-inset-top,0px); --bawah:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#1d5479}
+body{color:var(--tulang);font:16px/1.45 ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-serif;
+  color-scheme:dark;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:var(--tanah3);min-height:44px;min-width:44px;padding:6px 12px;
+  cursor:pointer;clip-path:var(--sudut);touch-action:manipulation}
+button:active{filter:brightness(1.25)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--langit);outline-offset:-3px}
+button[aria-pressed=true]{background:var(--langit);color:#10302d}
+button:disabled{opacity:.45;cursor:default}
+button.utama{background:var(--langit);color:#10302d;font-weight:700}
+button.bahaya{background:var(--bara);color:#33110a;font-weight:700}
+img.ik{image-rendering:pixelated;display:block;flex:none}
+#peta{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#peta.lukis{cursor:crosshair}
+
+#atas{position:fixed;left:0;right:0;top:0;padding:calc(8px + var(--atas)) 8px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:3}
+#atas>*{pointer-events:auto}
+#papan{flex:1;background:var(--tanah);clip-path:var(--sudut);padding:7px 14px;min-height:44px;display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap}
+#papan canvas{image-rendering:pixelated;display:block}
+#papan .ket{color:var(--pudar);font-size:14px;line-height:1.3}
+#papan b{font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}
+#atas button{background:var(--tanah);padding:6px}
+#atas button:disabled{opacity:1}
+
+#bawah{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:0 8px calc(8px + var(--bawah));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#bawah>*{pointer-events:auto}
+.bilah{background:var(--tanah);clip-path:var(--sudut);padding:8px;display:flex;flex-direction:column;gap:8px}
+.baris{display:flex;gap:6px;align-items:stretch}
+.baris>button{flex:1}
+.alat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:1.15;padding:6px 2px}
+.datar{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;line-height:1.15;padding:6px 8px}
+.geser{display:grid;grid-template-columns:96px 1fr 84px;align-items:center;gap:8px;font-size:15px}
+.geser output{text-align:right;color:var(--padi);font-size:14px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:transparent;margin:0;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:10px;background:var(--lintas,var(--tanah3))}
+input[type=range]::-moz-range-track{height:10px;background:var(--lintas,var(--tanah3))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:28px;margin-top:-9px;background:var(--tulang);border:4px solid var(--tanah)}
+input[type=range]::-moz-range-thumb{width:18px;height:22px;border-radius:0;background:var(--tulang);border:4px solid var(--tanah)}
+#pesan{align-self:center;max-width:560px;background:var(--tanah);clip-path:var(--sudut);padding:9px 16px;font-size:15px;text-align:center}
+
+@media(min-width:760px){
+  #bawah{left:50%;right:auto;transform:translateX(-50%);width:560px}
+  #papan{flex:none}
+  #atas{justify-content:space-between}
+}
+@media(max-height:520px){.bilah{padding:6px;gap:6px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="peta" aria-label="Peta dunia"></canvas>
+<header id="atas"></header>
+<div id="bawah"></div>
+
+<script id="konfigurasi">
+/* =====================================================================
+   CONFIG: semua angka penyeimbang ada di sini.
+   Satu langkah simulasi = 3 bulan, jadi 4 langkah = 1 tahun.
+   ===================================================================== */
+const CONFIG = {
+  versi: 1,
+  langkahPerTahun: 4,
+
+  peta: {
+    lebar: 128, tinggi: 128,
+    tepiLaut: 2,          // petak pinggir yang selalu laut
+    sel: 4,               // hewan dihitung per sel 4 x 4 petak
+    zona: 32,             // cuaca dihitung per zona 32 x 32 petak
+  },
+
+  iklim: {
+    suhuAwal: 55, hujanAwal: 58,   // penggeser 0-100
+    bedaLintang: 22,               // beda suhu utara dan selatan
+    dinginGunung: 26,
+    riakSuhu: 6, riakHujan: 20,    // variasi alami antarpetak
+    lembapSungai: 30, jangkauSungai: 4,
+    lembapLaut: 8, jangkauLaut: 6,
+  },
+
+  cuaca: {
+    ingatan: 0.70, goyang: 0.71,   // cuaca tahun ini mirip tahun lalu
+    bagianGlobal: 0.55,            // sisanya beda di tiap zona
+    kuat: 0.20,                    // seberapa jauh cuaca menggeser curah hujan
+    ambangKering: 0.27, rentangKering: 0.16,
+    ambangBanjir: 0.86, rentangBanjir: 0.16,
+    sungaiMengering: 0.55,         // tingkat kemarau saat sungai kering
+  },
+
+  tumbuhan: {
+    laju: 0.75, sebar: 0.05, matiDiBawah: 0.012,
+    rusakKemarau: 0.65,            // daya dukung yang hilang saat kemarau penuh
+    lajuHutan: 0.06, sebarHutan: 0.025, matiHutan: 0.02,
+    lantaiHutanLukis: 0.75,        // hutan buatan pemain bertahan di lahan yang wajar
+  },
+
+  // kap = kepadatan tertinggi, laju = pertumbuhan per tahun, daging = makanan per 1,0 kepadatan
+  hewan: {
+    pindah: 0.16, punahDiBawah: 0.004, benihAwal: 0.12,
+    jenis: {
+      kelinci:  { nama: 'Kelinci',  kap: 0.80, laju: 0.80, daging: 9 },
+      rusa:     { nama: 'Rusa',     kap: 0.75, laju: 0.34, daging: 26 },
+      kambing:  { nama: 'Kambing liar', kap: 0.70, laju: 0.32, daging: 22 },
+      ikan:     { nama: 'Ikan',     kap: 1.00, laju: 0.60, daging: 18 },
+      serigala: { nama: 'Serigala', kap: 0.30, laju: 0.28, daging: 6 },
+    },
+    makanMangsa: 0.22,             // bagian mangsa yang dimakan serigala per tahun
+  },
+};
+</script>
+
+<script id="simulasi">
+/* =====================================================================
+   SIMULASI: tidak menyentuh layar sama sekali.
+   Semua keacakan memakai acak(w) yang berbenih, jadi dunia yang sama
+   selalu berjalan sama di kecepatan berapa pun.
+   ===================================================================== */
+const Sim = (() => {
+'use strict';
+const L = CONFIG.peta.lebar, T = CONFIG.peta.tinggi, N = L * T;
+const SEL = CONFIG.peta.sel, LS = L / SEL, TS = T / SEL, NS = LS * TS;
+const ZL = CONFIG.peta.zona, ZX = L / ZL, ZY = T / ZL, NZ = ZX * ZY;
+const TAHUN = CONFIG.langkahPerTahun;
+const DASAR = { LAUT: 0, DARAT: 1, GUNUNG: 2 };
+const LAHAN = { LAUT: 0, SALJU: 1, TUNDRA: 2, PADANG: 3, SABANA: 4, GURUN: 5, RAWA: 6, GUNUNG: 7 };
+const NAMA_LAHAN = ['Laut', 'Padang salju', 'Tundra', 'Padang rumput', 'Sabana', 'Gurun', 'Rawa', 'Gunung'];
+const JENIS_HEWAN = Object.keys(CONFIG.hewan.jenis);
+
+const jepit = (v, a, b) => v < a ? a : v > b ? b : v;
+const idx = (x, y) => y * L + x;
+const zonaDari = (x, y) => (Math.floor(y / ZL)) * ZX + Math.floor(x / ZL);
+const jarak = (x1, y1, x2, y2) => Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+
+/* ---------- Angka acak berbenih (mulberry32, keadaannya ikut tersimpan) ---------- */
+function acak(w) {
+  let t = (w.rng = (w.rng + 0x6D2B79F5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const acakInt = (w, n) => Math.floor(acak(w) * n);
+const acakNormal = w => (acak(w) + acak(w) + acak(w) + acak(w) - 2) * 1.732;
+const pilihAcak = (w, arr) => arr[acakInt(w, arr.length)];
+
+/* ---------- Derau halus untuk bentuk pulau dan variasi iklim ---------- */
+function kisiDerau(w, ukuran = 64) {
+  const k = new Float32Array(ukuran * ukuran);
+  for (let i = 0; i < k.length; i++) k[i] = acak(w);
+  const m = ukuran - 1;
+  const satu = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    let fx = x - xi, fy = y - yi;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = k[(yi & m) * ukuran + (xi & m)], b = k[(yi & m) * ukuran + ((xi + 1) & m)];
+    const c = k[((yi + 1) & m) * ukuran + (xi & m)], d = k[((yi + 1) & m) * ukuran + ((xi + 1) & m)];
+    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+  };
+  return (x, y, lapis = 4) => {
+    let n = 0, amp = 0.5, tot = 0;
+    for (let i = 0; i < lapis; i++) { n += satu(x + i * 17.3, y + i * 9.1) * amp; tot += amp; x *= 2; y *= 2; amp *= 0.5; }
+    return n / tot;
+  };
+}
+
+/* ---------- Dunia baru ---------- */
+function buatDunia(benih) {
+  const w = {
+    versi: CONFIG.versi, benih: benih | 0, rng: benih | 0,
+    fase: 'cipta',            // cipta -> hidup -> punah
+    langkah: 0, tikAlam: 0,
+    suhu: CONFIG.iklim.suhuAwal, hujan: CONFIG.iklim.hujanAwal,
+    dasar: new Uint8Array(N), sungai: new Uint8Array(N), hutanLukis: new Uint8Array(N),
+    hutan: new Float32Array(N), semak: new Float32Array(N),
+    riakS: new Float32Array(N), riakH: new Float32Array(N),
+    hewan: {},
+    cuacaG: 0, cuaca: new Float32Array(NZ), kemarau: new Float32Array(NZ), banjir: new Float32Array(NZ),
+    turunan: null,
+  };
+  for (const j of JENIS_HEWAN) w.hewan[j] = new Float32Array(NS);
+  const d1 = kisiDerau(w), d2 = kisiDerau(w);
+  for (let y = 0; y < T; y++) for (let x = 0; x < L; x++) {
+    w.riakS[idx(x, y)] = (d1(x / 22, y / 22, 3) - 0.5) * 2;
+    w.riakH[idx(x, y)] = (d2(x / 18, y / 18, 3) - 0.5) * 2;
+  }
+  hitungTurunan(w);
+  return w;
+}
+
+/* ---------- Data turunan: dihitung ulang dari peta dan iklim, tidak perlu disimpan ---------- */
+const antre = new Int32Array(N);
+function petaJarak(keluar, sumber) {
+  let kepala = 0, ekor = 0;
+  keluar.fill(255);
+  for (let i = 0; i < N; i++) if (sumber(i)) { keluar[i] = 0; antre[ekor++] = i; }
+  while (kepala < ekor) {
+    const i = antre[kepala++], x = i % L, y = (i - x) / L, d = keluar[i] + 1;
+    if (d >= 255) continue;
+    if (x > 0 && keluar[i - 1] > d) { keluar[i - 1] = d; antre[ekor++] = i - 1; }
+    if (x < L - 1 && keluar[i + 1] > d) { keluar[i + 1] = d; antre[ekor++] = i + 1; }
+    if (y > 0 && keluar[i - L] > d) { keluar[i - L] = d; antre[ekor++] = i - L; }
+    if (y < T - 1 && keluar[i + L] > d) { keluar[i + L] = d; antre[ekor++] = i + L; }
+  }
+}
+
+function hitungTurunan(w) {
+  const C = CONFIG.iklim;
+  const d = w.turunan || (w.turunan = {
+    jSungai: new Uint8Array(N), jLaut: new Uint8Array(N), jDarat: new Uint8Array(N), jGunung: new Uint8Array(N),
+    suhu: new Float32Array(N), lembap: new Float32Array(N), subur: new Float32Array(N), lahan: new Uint8Array(N),
+    kapHutan: new Float32Array(N), kapSemak: new Float32Array(N), benua: new Uint16Array(N), luasDarat: 0,
+  });
+  petaJarak(d.jSungai, i => w.sungai[i] === 1);
+  petaJarak(d.jLaut, i => w.dasar[i] === DASAR.LAUT);
+  petaJarak(d.jDarat, i => w.dasar[i] !== DASAR.LAUT);
+  petaJarak(d.jGunung, i => w.dasar[i] === DASAR.GUNUNG);
+  d.luasDarat = 0;
+  for (let i = 0; i < N; i++) {
+    const y = (i / L) | 0, gunung = w.dasar[i] === DASAR.GUNUNG;
+    if (w.dasar[i] === DASAR.LAUT) {
+      d.suhu[i] = w.suhu; d.lembap[i] = 100; d.subur[i] = 0; d.lahan[i] = LAHAN.LAUT;
+      d.kapHutan[i] = 0; d.kapSemak[i] = 0;
+      continue;
+    }
+    d.luasDarat++;
+    const s = w.suhu + (y / T - 0.5) * C.bedaLintang + w.riakS[i] * C.riakSuhu - (gunung ? C.dinginGunung : 0);
+    let l = w.hujan * 0.92 + w.riakH[i] * C.riakHujan;
+    if (d.jSungai[i] <= C.jangkauSungai) l += C.lembapSungai * (1 - d.jSungai[i] / (C.jangkauSungai + 1));
+    if (d.jLaut[i] <= C.jangkauLaut) l += C.lembapLaut * (1 - d.jLaut[i] / (C.jangkauLaut + 1));
+    l = jepit(l, 0, 100);
+    d.suhu[i] = s; d.lembap[i] = l;
+    let lahan;
+    if (gunung) lahan = LAHAN.GUNUNG;
+    else if (s < 16) lahan = LAHAN.SALJU;
+    else if (s < 31) lahan = LAHAN.TUNDRA;
+    else if (l < 22) lahan = LAHAN.GURUN;
+    else if (l < 42 && s > 48) lahan = LAHAN.SABANA;
+    else if (l > 92 && d.jSungai[i] > 0) lahan = LAHAN.RAWA;
+    else lahan = LAHAN.PADANG;
+    d.lahan[i] = lahan;
+    // Subur: hangat dan cukup basah. Terlalu dingin, panas, kering, atau becek menurunkannya.
+    const fs = s < 58 ? jepit((s - 12) / 38, 0, 1) : jepit(1 - (s - 72) / 42, 0, 1);
+    const fl = l < 60 ? jepit((l - 8) / 48, 0, 1) : jepit(1 - (l - 82) / 40, 0.45, 1);
+    d.subur[i] = fs * fl * (gunung ? 0.18 : 1);
+    d.kapSemak[i] = jepit(d.subur[i] * 1.05, 0, 1);
+    let kh = jepit((l - 50) / 24, 0, 1) * jepit((s - 18) / 16, 0, 1) * (gunung ? 0.25 : 1);
+    if (w.sungai[i]) kh = 0;
+    else if (w.hutanLukis[i] && s > 14 && l > 16) kh = Math.max(kh, CONFIG.tumbuhan.lantaiHutanLukis);
+    d.kapHutan[i] = kh;
+    if (w.sungai[i]) d.kapSemak[i] *= 0.3;
+  }
+  // Benua: petak darat yang tersambung. Orang tidak bisa pindah ke pulau lain.
+  d.benua.fill(0);
+  let label = 0;
+  for (let i = 0; i < N; i++) {
+    if (d.benua[i] || w.dasar[i] === DASAR.LAUT) continue;
+    label++;
+    let kepala = 0, ekor = 0;
+    antre[ekor++] = i; d.benua[i] = label;
+    while (kepala < ekor) {
+      const j = antre[kepala++], x = j % L;
+      const coba = k => { if (!d.benua[k] && w.dasar[k] !== DASAR.LAUT) { d.benua[k] = label; antre[ekor++] = k; } };
+      if (x > 0) coba(j - 1);
+      if (x < L - 1) coba(j + 1);
+      if (j >= L) coba(j - L);
+      if (j < N - L) coba(j + L);
+    }
+  }
+  return d;
+}
+
+/* ---------- Kuas pencipta. Hanya berlaku sebelum manusia muncul. ---------- */
+const KUAS = ['daratan', 'laut', 'gunung', 'sungai', 'hutan'];
+function lukisPetak(w, jenis, x, y) {
+  const m = CONFIG.peta.tepiLaut;
+  if (x < m || y < m || x >= L - m || y >= T - m) return;
+  const i = idx(x, y);
+  if (jenis === 'daratan') {
+    if (w.dasar[i] === DASAR.LAUT) w.semak[i] = 0.3;
+    w.dasar[i] = DASAR.DARAT; w.sungai[i] = 0; w.hutanLukis[i] = 0; w.hutan[i] = 0;
+  } else if (jenis === 'laut') {
+    w.dasar[i] = DASAR.LAUT; w.sungai[i] = 0; w.hutanLukis[i] = 0; w.hutan[i] = 0; w.semak[i] = 0;
+  } else if (jenis === 'gunung') {
+    w.dasar[i] = DASAR.GUNUNG; w.sungai[i] = 0; w.hutanLukis[i] = 0; w.hutan[i] = 0; w.semak[i] = 0.1;
+  } else if (jenis === 'sungai') {
+    if (w.dasar[i] === DASAR.LAUT) return;
+    w.dasar[i] = DASAR.DARAT; w.sungai[i] = 1; w.hutanLukis[i] = 0; w.hutan[i] = 0;
+  } else if (jenis === 'hutan') {
+    if (w.dasar[i] !== DASAR.DARAT || w.sungai[i]) return;
+    w.hutanLukis[i] = 1; w.hutan[i] = Math.max(w.hutan[i], 0.9);
+  }
+}
+function lukis(w, jenis, x0, y0, x1, y1, r) {
+  if (w.fase !== 'cipta') return false;
+  // Garis bersudut siku supaya sungai selalu tersambung.
+  let x = x0, y = y0;
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x1 > x0 ? 1 : -1, sy = y1 > y0 ? 1 : -1;
+  let ix = 0, iy = 0;
+  for (;;) {
+    for (let by = -r; by <= r; by++) for (let bx = -r; bx <= r; bx++)
+      if (bx * bx + by * by <= r * r + r * 0.6) lukisPetak(w, jenis, x + bx, y + by);
+    if (ix >= dx && iy >= dy) break;
+    if ((ix + 0.5) * dy < (iy + 0.5) * dx || iy >= dy) { x += sx; ix++; } else { y += sy; iy++; }
+  }
+  return true;
+}
+function aturIklim(w, suhu, hujan) {
+  if (w.fase !== 'cipta') return false;
+  w.suhu = suhu; w.hujan = hujan;
+  hitungTurunan(w);
+  return true;
+}
+function kosongkan(w) {
+  if (w.fase !== 'cipta') return false;
+  for (const a of [w.dasar, w.sungai, w.hutanLukis, w.hutan, w.semak]) a.fill(0);
+  for (const j of JENIS_HEWAN) w.hewan[j].fill(0);
+  hitungTurunan(w);
+  return true;
+}
+
+/* ---------- Alam acak: titik awal yang boleh dilukis ulang ---------- */
+function buatAlamAcak(w) {
+  if (!kosongkan(w)) return false;
+  const bentuk = kisiDerau(w), punggung = kisiDerau(w), rimba = kisiDerau(w);
+  const geserX = acak(w) * 40, geserY = acak(w) * 40, m = CONFIG.peta.tepiLaut;
+  const tinggi = new Float32Array(N), gun = new Float32Array(N), rim = new Float32Array(N);
+  for (let y = 0; y < T; y++) for (let x = 0; x < L; x++) {
+    const i = idx(x, y), nx = (x / L - 0.5) * 2, ny = (y / T - 0.5) * 2;
+    const jatuh = Math.max(nx * nx + ny * ny, Math.max(nx * nx, ny * ny) * 1.35);
+    tinggi[i] = bentuk(x / 30 + geserX, y / 30 + geserY, 5) - jatuh * 0.52;
+    gun[i] = 1 - Math.abs(punggung(x / 26 + geserY, y / 26 + geserX, 4) - 0.5) * 4 + tinggi[i] * 1.5;
+    rim[i] = rimba(x / 13, y / 13, 4);
+  }
+  const kuantil = (arr, saring, q) => {
+    const v = []; for (let i = 0; i < N; i++) if (saring(i)) v.push(arr[i]);
+    v.sort((a, b) => a - b); return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * q))] : 0;
+  };
+  const batasLaut = kuantil(tinggi, () => true, 0.57);
+  for (let y = m; y < T - m; y++) for (let x = m; x < L - m; x++) {
+    const i = idx(x, y);
+    if (tinggi[i] > batasLaut) { w.dasar[i] = DASAR.DARAT; w.semak[i] = 0.5; }
+  }
+  hitungTurunan(w);
+  const pedalaman = i => w.dasar[i] !== DASAR.LAUT && w.turunan.jLaut[i] > 3;
+  const batasGunung = kuantil(gun, pedalaman, 0.86);
+  for (let i = 0; i < N; i++) if (pedalaman(i) && gun[i] > batasGunung) w.dasar[i] = DASAR.GUNUNG;
+  hitungTurunan(w);
+  alirkanSungai(w, tinggi);
+  const batasRimba = kuantil(rim, i => w.dasar[i] === DASAR.DARAT, 0.62);
+  for (let i = 0; i < N; i++) if (w.dasar[i] === DASAR.DARAT && !w.sungai[i] && rim[i] > batasRimba) w.hutan[i] = 0.8;
+  hitungTurunan(w);
+  for (let i = 0; i < 60; i++) langkahAlam(w);
+  return true;
+}
+// Sungai mencari jalan termurah dari gunung ke laut.
+function alirkanSungai(w, tinggi) {
+  const biaya = new Float64Array(N).fill(1e9), induk = new Int32Array(N).fill(-1), kasar = new Float32Array(N), tumpuk = [];
+  for (let i = 0; i < N; i++) kasar[i] = acak(w) * 1.5;
+  const dorong = (i, b) => {
+    tumpuk.push({ i, b }); let c = tumpuk.length - 1;
+    while (c > 0) { const p = (c - 1) >> 1; if (tumpuk[p].b <= tumpuk[c].b) break; [tumpuk[p], tumpuk[c]] = [tumpuk[c], tumpuk[p]]; c = p; }
+  };
+  const tarik = () => {
+    const atas = tumpuk[0], akhir = tumpuk.pop();
+    if (tumpuk.length) {
+      tumpuk[0] = akhir; let p = 0;
+      for (;;) {
+        let c = p * 2 + 1; if (c >= tumpuk.length) break;
+        if (c + 1 < tumpuk.length && tumpuk[c + 1].b < tumpuk[c].b) c++;
+        if (tumpuk[p].b <= tumpuk[c].b) break;
+        [tumpuk[p], tumpuk[c]] = [tumpuk[c], tumpuk[p]]; p = c;
+      }
+    }
+    return atas;
+  };
+  for (let i = 0; i < N; i++) if (w.dasar[i] === DASAR.LAUT) { biaya[i] = 0; if (w.turunan.jDarat[i] === 1) dorong(i, 0); }
+  while (tumpuk.length) {
+    const { i, b } = tarik(); if (b > biaya[i]) continue;
+    const x = i % L;
+    for (const k of [x > 0 ? i - 1 : -1, x < L - 1 ? i + 1 : -1, i - L, i + L]) {
+      if (k < 0 || k >= N || w.dasar[k] === DASAR.LAUT) continue;
+      const nb = b + 0.25 + Math.abs(w.riakH[k]) * 1.6 + kasar[k] + (w.dasar[k] === DASAR.GUNUNG ? 6 : 0) + Math.max(0, tinggi[k]) * 0.6;
+      if (nb < biaya[k]) { biaya[k] = nb; induk[k] = i; dorong(k, nb); }
+    }
+  }
+  const mata = [];
+  for (let i = 0; i < N; i++) if (w.dasar[i] === DASAR.DARAT && w.turunan.jGunung[i] === 1 && w.turunan.jLaut[i] >= 9) mata.push(i);
+  if (!mata.length) for (let i = 0; i < N; i++) if (w.dasar[i] === DASAR.DARAT && w.turunan.jLaut[i] >= 8) mata.push(i);
+  const dipakai = [];
+  for (let coba = 0; coba < 240 && dipakai.length < 7 && mata.length; coba++) {
+    const i = pilihAcak(w, mata), x = i % L, y = (i - x) / L;
+    if (dipakai.some(p => jarak(p.x, p.y, x, y) < 17)) continue;
+    dipakai.push({ x, y });
+    for (let j = i; j >= 0 && w.dasar[j] !== DASAR.LAUT && !w.sungai[j]; j = induk[j]) { w.dasar[j] = DASAR.DARAT; w.sungai[j] = 1; }
+  }
+}
+
+/* ---------- Denyut alam: cuaca, tumbuhan, hewan. Seperempat peta tiap langkah. ---------- */
+function perbaruiCuaca(w) {
+  const C = CONFIG.cuaca;
+  w.cuacaG = C.ingatan * w.cuacaG + C.goyang * acakNormal(w);
+  for (let z = 0; z < NZ; z++) {
+    w.cuaca[z] = C.ingatan * w.cuaca[z] + C.goyang * acakNormal(w);
+    const c = w.cuacaG * C.bagianGlobal + w.cuaca[z] * (1 - C.bagianGlobal) * 1.2;
+    const air = w.hujan / 100 + C.kuat * c;
+    w.kemarau[z] = jepit((C.ambangKering - air) / C.rentangKering, 0, 1);
+    w.banjir[z] = jepit((air - C.ambangBanjir) / C.rentangBanjir, 0, 1);
+  }
+}
+function langkahAlam(w) {
+  const q = w.tikAlam & 3, d = w.turunan, C = CONFIG.tumbuhan;
+  if (q === 0) perbaruiCuaca(w);
+  for (let y = q; y < T; y += 4) {
+    const zy = Math.floor(y / ZL) * ZX;
+    for (let x = 0; x < L; x++) {
+      const i = y * L + x;
+      if (w.dasar[i] === 0) continue;
+      const kering = w.kemarau[zy + ((x / ZL) | 0)];
+      const kap = d.kapSemak[i] * (1 - C.rusakKemarau * kering);
+      let s = w.semak[i];
+      if (kap < 0.02) s = 0;
+      else {
+        if (s < 0.03 && ((x > 0 && w.semak[i - 1] > 0.12) || (x < L - 1 && w.semak[i + 1] > 0.12) || (y > 0 && w.semak[i - L] > 0.12) || (y < T - 1 && w.semak[i + L] > 0.12))) s += C.sebar;
+        s += Math.max(C.laju * s * (1 - s / kap), -s * 0.5);
+        if (s < C.matiDiBawah) s = 0;
+      }
+      w.semak[i] = s;
+      let h = w.hutan[i]; const kh = d.kapHutan[i];
+      if (h > 0 || kh > 0.25) {
+        if (h < 0.05 && kh > 0.25) {
+          const t = (x > 0 && w.hutan[i - 1] > 0.5) + (x < L - 1 && w.hutan[i + 1] > 0.5) + (y > 0 && w.hutan[i - L] > 0.5) + (y < T - 1 && w.hutan[i + L] > 0.5);
+          if (t && acak(w) < C.sebarHutan * t * kh) h = 0.1;
+        }
+        if (h > 0) {
+          h += kh > 0.05 ? Math.max(C.lajuHutan * (1 - kering) * h * (1 - h / kh), -h * 0.08) : -0.04;
+          if (h < C.matiHutan) h = 0;
+        }
+        w.hutan[i] = h;
+      }
+    }
+  }
+  for (let sy = q; sy < TS; sy += 4) for (let sx = 0; sx < LS; sx++) langkahHewan(w, sx, sy);
+  w.tikAlam++;
+}
+function daerahHewan(w, sx, sy) {
+  const d = w.turunan;
+  let darat = 0, semak = 0, hutan = 0, gunung = 0, ikan = 0;
+  for (let y = sy * SEL; y < sy * SEL + SEL; y++) for (let x = sx * SEL; x < sx * SEL + SEL; x++) {
+    const i = y * L + x;
+    if (w.dasar[i] === 0) { if (d.jDarat[i] <= 6) ikan += 1; }
+    else { darat++; semak += w.semak[i]; hutan += w.hutan[i]; if (d.jGunung[i] <= 6) gunung++; if (w.sungai[i]) ikan += 1.6; }
+  }
+  return { darat, semak: semak / 16, hutan: hutan / 16, gunung: gunung / 16, ikan: Math.min(1, ikan / 16) };
+}
+function langkahHewan(w, sx, sy) {
+  const s = sy * LS + sx, h = daerahHewan(w, sx, sy), H = CONFIG.hewan;
+  const kering = w.kemarau[Math.floor(sy * SEL / ZL) * ZX + Math.floor(sx * SEL / ZL)];
+  const mangsa = w.hewan.kelinci[s] * 0.4 + w.hewan.rusa[s] + w.hewan.kambing[s];
+  const kap = {
+    kelinci: h.semak, rusa: h.semak * 0.55 + h.hutan * 0.5, kambing: h.semak * 0.9 * Math.min(1, h.gunung * 1.6),
+    ikan: h.ikan * (h.darat ? 1 - 0.7 * kering : 1), serigala: Math.min(1, mangsa),
+  };
+  const buru = w.hewan.serigala[s] * H.makanMangsa / CONFIG.hewan.jenis.serigala.kap;
+  for (const j of JENIS_HEWAN) {
+    const J = H.jenis[j], a = w.hewan[j], K = kap[j] * J.kap;
+    let n = a[s], tet = 0, k = 0;
+    if (sx > 0) { tet += a[s - 1]; k++; } if (sx < LS - 1) { tet += a[s + 1]; k++; }
+    if (sy > 0) { tet += a[s - LS]; k++; } if (sy < TS - 1) { tet += a[s + LS]; k++; }
+    if (K > 0.03) {
+      if (w.fase === 'cipta' && n < 0.01 && tet < 0.02 && K > 0.2 && acak(w) < 0.02) n = H.benihAwal * J.kap;
+      n += H.pindah * (tet / k - n) * (tet / k > n ? 1 : 0.6);
+      n += Math.max(J.laju * n * (1 - n / K), -n * 0.5);
+      if (j !== 'serigala' && j !== 'ikan') n -= buru * n;
+    } else n *= 0.5;
+    a[s] = n < H.punahDiBawah ? 0 : n;
+  }
+}
+const jumlahHewan = (w, j) => { let n = 0; const a = w.hewan[j]; for (let i = 0; i < NS; i++) n += a[i]; return n; };
+
+/* ---------- Menilai tempat untuk manusia pertama ---------- */
+function nilaiTempat(w, x, y) {
+  const d = w.turunan, i = idx(x, y);
+  if (x < 0 || y < 0 || x >= L || y >= T || w.dasar[i] === DASAR.LAUT) return { boleh: false, skor: 0, kata: 'Pilih petak di daratan.' };
+  if (w.dasar[i] === DASAR.GUNUNG) return { boleh: false, skor: 0, kata: 'Gunung terlalu curam. Pilih tanah datar.' };
+  let subur = 0, darat = 0, n = 0;
+  for (let by = -9; by <= 9; by++) for (let bx = -9; bx <= 9; bx++) {
+    const px = x + bx, py = y + by; if (px < 0 || py < 0 || px >= L || py >= T || bx * bx + by * by > 81) continue;
+    const j = idx(px, py); n++;
+    if (d.benua[j] === d.benua[i]) { darat++; subur += d.kapSemak[j]; }
+  }
+  if (darat < 60) return { boleh: false, skor: 0, kata: 'Daratannya terlalu sempit untuk 20 orang.' };
+  const rataSubur = subur / n, sungai = d.jSungai[i], air = sungai <= 6 ? 'dekat sungai' : 'jauh dari sungai';
+  const skor = jepit(rataSubur * 1.15 + (sungai <= 6 ? 0.15 : 0), 0, 1);
+  const kata = skor > 0.68 ? 'Tempat yang murah hati' : skor > 0.42 ? 'Tempat yang cukup layak' : skor > 0.22 ? 'Tempat yang berat' : 'Hampir mustahil dihuni';
+  return { boleh: true, skor, kata: kata + ', ' + air + '. ' + NAMA_LAHAN[d.lahan[i]] + '.' };
+}
+
+
+return {
+  L, T, N, SEL, LS, TS, NS, ZL, ZX, ZY, NZ, TAHUN, DASAR, LAHAN, NAMA_LAHAN, JENIS_HEWAN, KUAS,
+  acak, jepit, idx, zonaDari, jarak, kisiDerau,
+  buatDunia, hitungTurunan, lukis, aturIklim, kosongkan, buatAlamAcak, langkahAlam, jumlahHewan, nilaiTempat,
+};
+})();
+</script>
+
+<script id="tampilan">
+/* =====================================================================
+   GAMBAR: semua ikon dan sosok digambar sendiri, piksel demi piksel.
+   ===================================================================== */
+const Gambar = (() => {
+'use strict';
+const WARNA = {
+  k: '#2b1d16', w: '#fff7e6', g: '#7fbf52', G: '#3f7d3a', b: '#4aa6c4', B: '#1f5f8b', y: '#f2c14e', o: '#ee8a43',
+  r: '#d94a3a', R: '#9c2f2a', s: '#e6d3a0', n: '#9a6641', N: '#5f412d', a: '#b0a69a', A: '#6b635f', t: '#74e3d5',
+  T: '#2e9c93', p: '#dda36f', P: '#b97d4d', c: '#f6ecd9', v: '#b58ac9',
+};
+const PETA_IKON = {
+  daratan: ['............','....gggg....','..gggggggg..','.ggGggggggg.','gggggggGgggg','gggGgggggggg','sgggggggGggs','nssgggggggsn','.nnssssssnn.','..nNnnnnNn..','....NNNN....','............'],
+  laut:    ['............','..bb....bb..','.bbbb..bbbb.','bbwbbbbbwbbb','bw..bbbw..bb','............','..bb....bb..','.bbbb..bbbb.','BBwBBBBBwBBB','Bw..BBBw..BB','............','............'],
+  gunung:  ['............','.....ww.....','....wwww....','....wwaw....','...wwaaAA...','...aaaaAA...','..aaaaAAAA..','..aaaAaAAA..','.aaaaaAAAAA.','aaaaaaaAAAAA','aaaaAaaAAAAA','............'],
+  sungai:  ['gggbbggggggg','ggggbbgggGgg','gGgggbbbgggg','ggggggwbbggg','gggggggbbggg','ggggggbbbggg','gggGbbbwgggg','gggbbbgggggg','ggbbwggggGgg','ggbbbggggggg','gggbbbbggggg','ggggbwbbgggg'],
+  hutan:   ['............','...GG.......','..GGGG..GG..','..GgGG.GGGG.','.GGGGGGGgGG.','.GgGGGGGGGGG','.GGGgGGGgGGG','..GGGG.GGGG.','...NN...NN..','...NN...NN..','..gNNggggNg.','............'],
+  geser:   ['.....cc.....','....cccc....','.....cc.....','.c...cc...c.','cc...cc...cc','cccccccccccc','cccccccccccc','cc...cc...cc','.c...cc...c.','.....cc.....','....cccc....','.....cc.....'],
+  iklim:   ['...y........','.y.y.y......','..yyy.......','yyyyyyy.....','..yyycccc...','.y.ycccccc..','...ccccccccc','..cccccccccc','..cccccccccc','...b..b..b..','..b..b..b...','............'],
+  urung:   ['............','...c........','..cc........','.ccccccc....','cccccccccc..','.ccccccccc..','..cc....ccc.','...c.....cc.','.........cc.','...cccccccc.','...ccccccc..','............'],
+  acak:    ['............','.cccccccccc.','.cccccccccc.','.cckkcccccc.','.cckkcccccc.','.cccckkcccc.','.cccckkcccc.','.cccccckkcc.','.cccccckkcc.','.cccccccccc.','.aaaaaaaaaa.','............'],
+  kosong:  ['............','..rr....rr..','..rrr..rrr..','...rrrrrr...','....rrrr....','....rrrr....','...rrrrrr...','..rrr..rrr..','..rr....rr..','............','............','............'],
+  menu:    ['............','............','.cccccccccc.','.cccccccccc.','............','.cccccccccc.','.cccccccccc.','............','.cccccccccc.','.cccccccccc.','............','............'],
+  tutup:   ['............','..cc....cc..','..ccc..ccc..','...cccccc...','....cccc....','....cccc....','...cccccc...','..ccc..ccc..','..cc....cc..','............','............','............'],
+  orang:   ['....NNNN....','...NNNNNN...','...NppppN...','...pkppkp...','....pppp....','...tttttt...','..tttttttt..','..ptttttp...','..pttttttp..','....NNNN....','....N..N....','...NN..NN...'],
+  kelinci: ['.w..w...','.w..w...','.wwww...','.wkww...','..wwww..','..wwwww.','..wwwwwc','..w..w..'],
+  rusa:    ['n.n.n...','.nnn....','.nkn....','nnnn....','..nnnnns','..nsnnn.','..n..n..','..n..n..'],
+  kambing: ['A.......','AAcc....','.ckc....','cccc....','..ccccca','..ccaac.','..A..A..','..A..A..'],
+  serigala:['A.A.....','AAA.....','AyAA...A','AAAAAAAA','..AAAAA.','..AaaAA.','..A..A..','..A..A..'],
+  ikan:    ['........','........','..bbb..b','.bkbbbbb','.bbbbbbb','..bbb..b','........','........'],
+};
+const simpan = new Map();
+function kanvas(l, t) { const c = document.createElement('canvas'); c.width = l; c.height = t; return c; }
+function dariBaris(baris, ganti) {
+  const c = kanvas(baris[0].length, baris.length), g = c.getContext('2d');
+  baris.forEach((b, y) => { for (let x = 0; x < b.length; x++) { const h = b[x]; if (h === '.') continue; g.fillStyle = (ganti && ganti[h]) || WARNA[h]; g.fillRect(x, y, 1, 1); } });
+  return c;
+}
+function sosok(nama, ganti, kunci) {
+  const k = nama + (kunci || ''); if (!simpan.has(k)) simpan.set(k, dariBaris(PETA_IKON[nama], ganti)); return simpan.get(k);
+}
+const alamat = new Map();
+function ikon(nama, ukuran = 24) {
+  if (!alamat.has(nama)) alamat.set(nama, sosok(nama).toDataURL());
+  const i = new Image(); i.src = alamat.get(nama); i.width = i.height = ukuran; i.alt = ''; i.className = 'ik'; i.draggable = false; return i;
+}
+
+/* Huruf judul buatan sendiri, 5 x 7 piksel. */
+const HURUF = {
+  D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'], U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+  N: ['#...#','##..#','#.#.#','#.#.#','#..##','#...#','#...#'], I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+  A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'], M: ['#...#','##.##','#.#.#','#.#.#','#...#','#...#','#...#'], ' ': ['..','..','..','..','..','..','..'],
+};
+function judul(teks, skala = 3) {
+  let lebar = 0; for (const h of teks) lebar += HURUF[h][0].length + 1;
+  const c = kanvas(lebar, 9), g = c.getContext('2d'); let x0 = 0;
+  for (const h of teks) {
+    HURUF[h].forEach((b, y) => { for (let x = 0; x < b.length; x++) if (b[x] === '#') {
+      g.fillStyle = '#5f412d'; g.fillRect(x0 + x, y + 2, 1, 1); g.fillStyle = y < 3 ? '#fff7e6' : y < 5 ? '#f2c14e' : '#ee8a43'; g.fillRect(x0 + x, y + 1, 1, 1); } });
+    x0 += HURUF[h][0].length + 1;
+  }
+  c.style.width = lebar * skala + 'px'; c.style.height = 9 * skala + 'px'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', teks); return c;
+}
+return { WARNA, PETA_IKON, kanvas, dariBaris, sosok, ikon, judul, simpan };
+})();
+
+/* =====================================================================
+   PETA: melukis petak ke kanvas dunia, lalu kanvas dunia ke layar.
+   Hanya membaca keadaan simulasi, tidak pernah mengubahnya.
+   ===================================================================== */
+const Peta = (() => {
+'use strict';
+const { L, T, N, SEL, LS, TS, ZL, ZX, LAHAN, DASAR, JENIS_HEWAN } = Sim;
+const PX = 8;                       // piksel gambar per petak
+const lebar = L * PX, tinggi = T * PX;
+const kanvasDunia = Gambar.kanvas(lebar, tinggi), g = kanvasDunia.getContext('2d');
+const citra = g.createImageData(lebar, tinggi), buf = new Uint32Array(citra.data.buffer);
+const hex = h => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
+const pal = (...a) => a.map(hex);
+const W = {
+  dalam: pal('#1d5479', '#1b4f73', '#205a80'), tengah: pal('#236a94', '#21648d', '#27729d'), dangkal: pal('#3f97b8', '#3a8fb1', '#48a2c1'),
+  buih: hex('#bfe9e2'), pasir: pal('#e6d3a0', '#dcc68e', '#eeddb2'),
+  sungai: pal('#4aa2c4', '#4298bb', '#5db2d0'), tepiSungai: hex('#3a7f9e'), dasarKering: pal('#bfa27a', '#b3956c', '#c9ae88'),
+  batu: pal('#8f867c', '#857c72', '#998f84'), batuTerang: hex('#b3aa9d'), batuGelap: hex('#655d58'), batuPekat: hex('#4c4542'), salju: hex('#f4f8f8'), saljuTeduh: hex('#c6d6de'),
+  tanahKering: hex('#cbb070'), ladang: pal('#8d6239', '#7b5430'), gandum: pal('#d9b64a', '#e8cb63', '#7fae46'),
+  batang: hex('#5f412d'),
+};
+const LAHAN_WARNA = [];
+LAHAN_WARNA[LAHAN.SALJU] = pal('#e9f0f1', '#dce7eb', '#f5f9f9');
+LAHAN_WARNA[LAHAN.TUNDRA] = pal('#adb08a', '#9fa37d', '#bbbd99');
+LAHAN_WARNA[LAHAN.PADANG] = pal('#86b552', '#7bab4a', '#93c25d');
+LAHAN_WARNA[LAHAN.SABANA] = pal('#c4b659', '#b8a94f', '#d0c36a');
+LAHAN_WARNA[LAHAN.GURUN] = pal('#e3c47c', '#d9b86e', '#ecd193');
+LAHAN_WARNA[LAHAN.RAWA] = pal('#668f56', '#5a8250', '#4f7865');
+LAHAN_WARNA[LAHAN.GUNUNG] = W.batu;
+const GUNDUL = []; GUNDUL[LAHAN.SALJU] = hex('#d2dde2'); GUNDUL[LAHAN.TUNDRA] = hex('#a3977a');
+GUNDUL[LAHAN.PADANG] = hex('#b9a765'); GUNDUL[LAHAN.SABANA] = hex('#c7a963'); GUNDUL[LAHAN.GURUN] = hex('#e0bd78'); GUNDUL[LAHAN.RAWA] = hex('#7d7f55');
+const POHON = { dingin: pal('#2c5a45', '#3b7253', '#21463a'), sedang: pal('#3f7d3a', '#5a9d49', '#2f6231'), tropis: pal('#2b7a4b', '#46a35c', '#1f5c3d'), kering: pal('#7b8a3c', '#97a64d', '#5f6b30') };
+
+// Tabel acak khusus gambar. Tidak memakai acak simulasi.
+const HB = new Uint8Array(65536), HALUS = new Float32Array(65536);
+{ let s = 12345; const r = () => ((s = Math.imul(s ^ (s >>> 15), 0x2C1B3C6D) + 0x9E3779B9 | 0) >>> 0) / 4294967296;
+  for (let i = 0; i < 65536; i++) HB[i] = r() * 256;
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const X = x >> 3, Y = y >> 3, fx = (x & 7) / 8, fy = (y & 7) / 8, a = (p, q) => HB[((q & 31) * 97 << 5) + (p & 31) * 7 & 65535] / 255;
+    HALUS[y << 8 | x] = (a(X, Y) * (1 - fx) + a(X + 1, Y) * fx) * (1 - fy) + (a(X, Y + 1) * (1 - fx) + a(X + 1, Y + 1) * fx) * fy;
+  } }
+const hb = (x, y) => HB[((y & 255) << 8) | (x & 255)];
+const halus = (x, y) => HALUS[((y & 255) << 8) | (x & 255)];
+const pudarkan = (a, b, t) => { // campur dua warna ABGR
+  const f = (s) => { const p = (a >>> s) & 255, q = (b >>> s) & 255; return (p + (q - p) * t) | 0; };
+  return ((255 << 24) | (f(16) << 16) | (f(8) << 8) | f(0)) >>> 0;
+};
+
+let dunia = null;
+const kunci = new Int32Array(N).fill(-1), kotor = new Uint8Array(N);
+let adaKotor = false, kursorPindai = 0;
+
+function pasang(w) { dunia = w; kunci.fill(-1); kotor.fill(1); adaKotor = true; hewanTampak.t = -1; }
+
+// Keadaan tampak satu petak, dipadatkan jadi satu angka. Kalau berubah, petaknya dilukis ulang.
+function kunciPetak(i) {
+  const w = dunia, d = w.turunan, dasar = w.dasar[i];
+  if (dasar === 0) return d.jDarat[i] < 9 ? d.jDarat[i] : 9;
+  const x = i % L, y = (i - x) / L, km = w.kemarau[((y / ZL) | 0) * ZX + ((x / ZL) | 0)];
+  const s = w.semak[i], h = w.hutan[i];
+  const tk = km > CONFIG.cuaca.sungaiMengering ? 2 : km > 0.2 ? 1 : 0;
+  const suhu = d.suhu[i] < 34 ? 0 : d.suhu[i] < 66 ? 1 : 2;
+  return 16 | dasar | (w.sungai[i] << 2) | (d.lahan[i] << 5) | ((s > 0.62 ? 3 : s > 0.3 ? 2 : s > 0.08 ? 1 : 0) << 8)
+    | ((h > 0.75 ? 3 : h > 0.4 ? 2 : h > 0.12 ? 1 : 0) << 10) | (tk << 12) | (suhu << 14) | (ladangPetak(i) << 16);
+}
+function ladangPetak(i) { return dunia.ladang ? dunia.ladang[i] : 0; }
+function pindai(semua) {
+  const jatah = semua ? N : N / 8;
+  for (let n = 0; n < jatah; n++) {
+    const i = kursorPindai; kursorPindai = (kursorPindai + 1) % N;
+    const k = kunciPetak(i);
+    if (k === kunci[i]) continue;
+    const dulu = kunci[i]; kunci[i] = k; kotor[i] = 1; adaKotor = true;
+    // Garis pantai, sungai, dan kaki gunung bergantung pada petak tetangga.
+    if ((dulu & 7) !== (k & 7) || (dulu >> 4) !== (k >> 4) && (((dulu ^ k) & (7 << 5)) || dulu < 16 || k < 16)) {
+      const x = i % L;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dy * L + dx; if (j >= 0 && j < N && x + dx >= 0 && x + dx < L) kotor[j] = 1; }
+    }
+  }
+}
+function segarkan(batasMs) {
+  if (!adaKotor) return;
+  const mulai = performance.now();
+  for (let y = 0; y < T; y++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < L; x++) if (kotor[y * L + x]) { lukisPetak(x, y); kotor[y * L + x] = 0; if (a < 0) a = x; b = x; }
+    if (a >= 0) { g.putImageData(citra, 0, 0, a * PX, y * PX, (b - a + 1) * PX, PX); if (performance.now() - mulai > batasMs) return; }
+  }
+  adaKotor = false;
+}
+
+const M = new Float32Array(9);
+function topeng(tx, ty, f) { let k = 0; for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) M[k++] = (x < 0 || y < 0 || x >= L || y >= T) ? 0 : f(y * L + x); }
+function nilaiTopeng(m, px, py) { // bilinear antar pusat petak
+  const u = (px + 0.5) / PX - 0.5, v = (py + 0.5) / PX - 0.5, x0 = u < 0 ? 0 : 1, y0 = v < 0 ? 0 : 1, fx = u < 0 ? u + 1 : u, fy = v < 0 ? v + 1 : v;
+  const a = y0 * 3 + x0; return (m[a] * (1 - fx) + m[a + 1] * fx) * (1 - fy) + (m[a + 3] * (1 - fx) + m[a + 4] * fx) * fy;
+}
+const mDarat = new Float32Array(9), mSungai = new Float32Array(9), mGunung = new Float32Array(9);
+
+function lukisPetak(tx, ty) {
+  const w = dunia, d = w.turunan, i = ty * L + tx, x0 = tx * PX, y0 = ty * PX;
+  topeng(tx, ty, j => w.dasar[j] ? 1 : 0); mDarat.set(M);
+  let penuhDarat = true, kosongDarat = true;
+  for (const v of mDarat) { if (v) kosongDarat = false; else penuhDarat = false; }
+  if (kosongDarat) {
+    const j = d.jDarat[i];
+    for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) {
+      const X = x0 + px, Y = y0 + py, dalam = j + (halus(X >> 1, Y >> 1) - 0.5) * 4;
+      const p = tx < 2 || ty < 2 || tx > L - 3 || ty > T - 3 ? W.dalam : dalam < 2.6 ? W.dangkal : dalam < 6 ? W.tengah : W.dalam, r = hb(X >> 1, Y);
+      buf[Y * lebar + X] = p[r < 22 ? 1 : r > 240 ? 2 : 0];
+    }
+    return;
+  }
+  topeng(tx, ty, j => w.sungai[j] ? 1 : 0); mSungai.set(M);
+  const adaSungai = mSungai.some(v => v);
+  if (adaSungai) topeng(tx, ty, j => w.sungai[j] || !w.dasar[j] ? 1 : 0), mSungai.set(M);
+  topeng(tx, ty, j => w.dasar[j] === DASAR.GUNUNG ? 1 : 0); mGunung.set(M);
+  const adaGunung = mGunung.some(v => v); if (adaGunung) kumpulkanPuncak(tx, ty);
+  const zk = w.kemarau[((ty / ZL) | 0) * ZX + ((tx / ZL) | 0)], sungaiKering = zk > CONFIG.cuaca.sungaiMengering;
+  for (let py = 0; py < PX; py++) for (let px = 0; px < PX; px++) {
+    const X = x0 + px, Y = y0 + py, o = Y * lebar + X, r = hb(X, Y), r2 = hb(X >> 1, (Y >> 1) + 90);
+    const rag = (r2 / 255 - 0.5) * 0.3;
+    if (!penuhDarat) {
+      const v = nilaiTopeng(mDarat, px, py) + rag;
+      if (v < 0.5) { buf[o] = v > 0.40 ? W.buih : W.dangkal[r < 30 ? 1 : r > 235 ? 2 : 0]; continue; }
+      if (v < 0.70 && w.dasar[i] !== DASAR.GUNUNG) { buf[o] = W.pasir[r < 50 ? 1 : r > 215 ? 2 : 0]; continue; }
+    }
+    if (adaSungai && w.dasar[i]) {
+      const v = nilaiTopeng(mSungai, px, py) + rag * 0.5;
+      if (v > 0.52 && w.sungai[i] || v > 0.72) {
+        buf[o] = sungaiKering ? W.dasarKering[r < 60 ? 1 : r > 200 ? 2 : 0] : v < 0.6 ? W.tepiSungai : W.sungai[r < 40 ? 1 : r > 225 ? 2 : 0]; continue;
+      }
+    }
+    // Batas lahan dibuat bergerigi dengan mengintip petak sebelah.
+    const gx = jepitT(tx + Math.round((r2 / 255 - 0.5) * 1.3 + (px - 3.5) / 16), L), gy = jepitT(ty + Math.round((hb((X >> 1) + 31, Y >> 1) / 255 - 0.5) * 1.3 + (py - 3.5) / 16), T);
+    let j = gy * L + gx; if (!w.dasar[j]) j = i;
+    if (adaGunung) {
+      const cp = warnaPuncak(X, Y); if (cp) { buf[o] = cp; continue; }
+      if (nilaiTopeng(mGunung, px, py) + rag > 0.5) { buf[o] = r < 60 ? W.batuGelap : W.batu[r > 200 ? 2 : 1]; continue; }
+    }
+    let lahan = d.lahan[j]; if (lahan === LAHAN.GUNUNG || lahan === LAHAN.LAUT) lahan = d.lahan[i] === LAHAN.GUNUNG || !w.dasar[i] ? LAHAN.PADANG : d.lahan[i];
+    const p = LAHAN_WARNA[lahan], s = w.semak[j], h = halus(X, Y);
+    let c = p[h < 0.36 ? 1 : h > 0.66 ? 2 : 0];
+    if (r < 26) c = p[1]; else if (r > 236) c = p[2];
+    if (s < 0.08 ? r2 < 200 : s < 0.3 ? r2 < 80 : false) c = GUNDUL[lahan];
+    if (zk > 0.2 && lahan !== LAHAN.SALJU) c = pudarkan(c, W.tanahKering, zk > 0.55 ? 0.55 : 0.28);
+    buf[o] = c;
+  }
+  if (!w.dasar[i]) return;
+  const titik = (px, py, c) => { if (px >= 0 && py >= 0 && px < PX && py < PX) buf[(y0 + py) * lebar + x0 + px] = c; };
+  if (w.dasar[i] === DASAR.GUNUNG) return;
+  if (w.sungai[i]) return;
+  const lad = ladangPetak(i);
+  if (lad) { // ladang: alur tanah dan tanaman yang mengikuti musim tanamnya
+    for (let py = 1; py < 7; py++) for (let px = 0; px < 8; px++) {
+      const alur = py % 2; titik(px, py, W.ladang[alur]);
+      if (alur && lad > 1 && (px + py) % 2 === 0) titik(px, py, W.gandum[lad === 2 ? 2 : hb(px + tx * 3, py + ty * 5) & 1]);
+      if (alur === 0 && lad > 2 && px % 2 === 0) titik(px, py, W.gandum[hb(px + tx, py) & 1]);
+    }
+    return;
+  }
+  const h = w.hutan[i], np = h > 0.75 ? 3 : h > 0.4 ? 2 : h > 0.12 ? 1 : 0;
+  if (np) {
+    const jenis = d.suhu[i] < 34 ? 'dingin' : d.lembap[i] < 45 ? 'kering' : d.suhu[i] < 66 ? 'sedang' : 'tropis';
+    const r = hb(tx * 13, ty * 7), r1 = hb(ty * 5, tx * 11);
+    if (np === 3) for (let k = 0; k < 64; k++) if (hb(x0 + (k & 7), y0 + (k >> 3) + 40) < 150) titik(k & 7, k >> 3, POHON[jenis][2]);
+    // Digambar dari belakang ke depan, letaknya acak supaya tidak berbaris.
+    if (np > 1) lukisPohon(titik, (r & 1) + (r1 & 4), (r >> 2) & 1, POHON[jenis], jenis);
+    if (np > 2) lukisPohon(titik, 4 - (r & 1) - (r1 & 4), 1 + ((r >> 4) & 1), POHON[jenis], jenis);
+    lukisPohon(titik, 1 + ((r1 >> 3) & 3), 2 + ((r1 >> 5) & 1), POHON[jenis], jenis);
+  } else if (w.semak[i] > 0.62 && hb(tx * 3, ty * 7) < 90 && d.lahan[i] === LAHAN.PADANG) {
+    const r = hb(tx, ty * 3), px = 1 + (r & 3), py = 2 + ((r >> 2) & 3);
+    if (r < 60) { titik(px, py, hex('#fff7e6')); titik(px + 3, py + 1, hex('#f2c14e')); }
+    else { titik(px, py, POHON.sedang[1]); titik(px + 1, py - 1, POHON.sedang[1]); titik(px + 2, py, POHON.sedang[1]); titik(px + 1, py, POHON.sedang[0]); }
+  } else if (d.lahan[i] === LAHAN.GURUN && hb(tx * 5, ty * 3) < 14) {
+    const c = POHON.sedang[0]; for (let k = 1; k < 7; k++) titik(4, k, c); titik(2, 3, c); titik(2, 4, c); titik(3, 4, c); titik(6, 2, c); titik(6, 3, c); titik(5, 3, c);
+  } else if (d.lahan[i] === LAHAN.RAWA && hb(tx * 5, ty * 3) < 70) {
+    for (let k = 2; k < 6; k++) titik(k, 4, W.sungai[0]); titik(3, 5, W.sungai[2]); titik(4, 5, W.sungai[0]);
+  }
+}
+const jepitT = (v, m) => v < 0 ? 0 : v >= m ? m - 1 : v;
+function lukisPohon(titik, x, y, p, jenis) {
+  if (jenis === 'dingin') {
+    titik(x + 1, y, p[1]); titik(x, y + 1, p[1]); titik(x + 1, y + 1, p[0]); titik(x + 2, y + 1, p[2]);
+    titik(x, y + 2, p[1]); titik(x + 1, y + 2, p[0]); titik(x + 2, y + 2, p[2]); titik(x, y + 3, p[0]); titik(x + 1, y + 3, p[0]); titik(x + 2, y + 3, p[2]); titik(x + 1, y + 4, W.batang);
+  } else {
+    titik(x + 1, y, p[1]); titik(x + 2, y, p[1]); titik(x, y + 1, p[1]); titik(x + 1, y + 1, p[1]); titik(x + 2, y + 1, p[0]); titik(x + 3, y + 1, p[0]);
+    titik(x, y + 2, p[0]); titik(x + 1, y + 2, p[0]); titik(x + 2, y + 2, p[0]); titik(x + 3, y + 2, p[2]); titik(x + 1, y + 3, p[2]); titik(x + 2, y + 3, p[2]); titik(x + 1, y + 4, W.batang);
+  }
+}
+// Puncak gunung: kerucut bertumpuk. Yang alasnya lebih ke depan menutupi yang di belakang.
+const puncak = [];
+function kumpulkanPuncak(tx, ty) {
+  puncak.length = 0; const w = dunia, d = w.turunan;
+  for (let y = ty; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+    if (x < 0 || y < 0 || x >= L || y >= T || w.dasar[y * L + x] !== DASAR.GUNUNG) continue;
+    const r = hb(x * 7, y * 11), tepi = x < 1 || x > L - 2 || w.dasar[y * L + x - 1] !== DASAR.GUNUNG || w.dasar[y * L + x + 1] !== DASAR.GUNUNG;
+    if (r < 70 && !tepi) continue;
+    const t = tepi ? 6 + (r & 1) : 8 + (r & 3), suhu = d.suhu[y * L + x];
+    puncak.push({ x: x * PX + 1 + ((r >> 2) & 3) + 1.5, alas: y * PX + 5 + ((r >> 5) & 3) * 0.9, t, l: tepi ? 0.62 : 0.72, salju: suhu < 20 ? 0.8 : !tepi && suhu < 40 && (r & 4) ? 0.42 : 0, r });
+  }
+}
+function warnaPuncak(X, Y) {
+  let c = 0, depan = -1;
+  for (const p of puncak) {
+    const dy = Y - (p.alas - p.t); if (dy < 0 || Y > p.alas || p.alas < depan) continue;
+    const dx = X + 0.5 - p.x, l = dy * p.l + 0.6; if (Math.abs(dx) > l) continue;
+    const punggung = ((dy * 3 + p.r) % 5) < 2 ? 0.9 : 0; depan = p.alas;
+    const kanan = dx > punggung;
+    if (dy < p.t * p.salju - (Math.abs(X) & 1)) c = kanan ? W.saljuTeduh : W.salju;
+    else c = dx > l - 1.1 ? W.batuPekat : kanan ? W.batuGelap : dx < -l + 1.6 ? W.batu[2] : W.batuTerang;
+  }
+  return c;
+}
+
+/* ---------- Kamera ---------- */
+const kam = { x: L / 2, y: T / 2, z: 6, zMin: 3, zMaks: 44 };
+const layar = document.getElementById('peta'), k = layar.getContext('2d', { alpha: false });
+let lw = 0, lt = 0, dpr = 1;
+function ukur() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  lw = window.innerWidth; lt = window.innerHeight;
+  layar.width = Math.round(lw * dpr); layar.height = Math.round(lt * dpr);
+  kam.zMin = Math.min(lw, lt) / L * 0.94; rapikan();
+}
+function rapikan() {
+  kam.z = Math.max(kam.zMin, Math.min(kam.zMaks, kam.z));
+  kam.x = Math.max(0, Math.min(L, kam.x)); kam.y = Math.max(0, Math.min(T, kam.y));
+}
+const keLayar = (x, y) => [(x - kam.x) * kam.z + lw / 2, (y - kam.y) * kam.z + lt / 2];
+const keDunia = (sx, sy) => [(sx - lw / 2) / kam.z + kam.x, (sy - lt / 2) / kam.z + kam.y];
+function perbesar(faktor, sx, sy) {
+  const [x, y] = keDunia(sx, sy); kam.z = Math.max(kam.zMin, Math.min(kam.zMaks, kam.z * faktor));
+  kam.x = x - (sx - lw / 2) / kam.z; kam.y = y - (sy - lt / 2) / kam.z; rapikan();
+}
+let tujuanKam = null;
+function lihat(x, y, z) { tujuanKam = { x, y, z: z || Math.max(kam.z, 14) }; }
+function batalLihat() { tujuanKam = null; }
+function gerakkanKamera(dt) {
+  if (!tujuanKam) return;
+  const f = 1 - Math.exp(-dt * 6);
+  kam.x += (tujuanKam.x - kam.x) * f; kam.y += (tujuanKam.y - kam.y) * f; kam.z += (tujuanKam.z - kam.z) * f; rapikan();
+  if (Math.abs(tujuanKam.x - kam.x) + Math.abs(tujuanKam.y - kam.y) < 0.05 && Math.abs(tujuanKam.z - kam.z) < 0.1) tujuanKam = null;
+}
+
+/* ---------- Hewan: beberapa sosok mewakili kepadatan tiap sel ---------- */
+const UKURAN_HEWAN = { kelinci: 0.62, rusa: 1.05, kambing: 0.9, serigala: 1, ikan: 0.8 };
+const hewanTampak = { t: -1, isi: [] };
+function kumpulkanHewan() {
+  const w = dunia; if (hewanTampak.t === w.tikAlam >> 2) return;
+  hewanTampak.t = w.tikAlam >> 2; const isi = hewanTampak.isi; isi.length = 0;
+  JENIS_HEWAN.forEach((j, nj) => {
+    const a = w.hewan[j], kap = CONFIG.hewan.jenis[j].kap, darat = j !== 'ikan';
+    for (let s = 0; s < LS * TS; s++) {
+      const p = a[s] / kap; if (p < 0.12) continue;
+      const n = Math.max(hb(s, nj * 31) < p * (j === 'kelinci' ? 90 : 170) ? 1 : 0, p > 0.75 && j === 'ikan' ? 1 : 0); if (!n) continue;
+      const sx = s % LS, sy = (s - sx) / LS;
+      for (let c = 0; c < 6; c++) {
+        const r = hb(s * 3 + c * 17, nj * 7 + c), tx = sx * SEL + (r & 3), ty = sy * SEL + ((r >> 2) & 3), i = ty * L + tx;
+        const air = !w.dasar[i] || w.sungai[i];
+        if (darat ? (!air && w.dasar[i] !== DASAR.GUNUNG) : (air && !w.sungai[i])) { isi.push({ j, x: tx + 0.5, y: ty + 0.5, r: hb(s, c + nj * 13) }); break; }
+      }
+    }
+  });
+}
+function gambarHewan(jam) {
+  if (kam.z < 6) return;
+  const u = 1 / PX * 0.95, [ax, ay] = keDunia(0, 0), [bx, by] = keDunia(lw, lt);
+  for (const h of hewanTampak.isi) {
+    if (h.x < ax - 1 || h.x > bx + 1 || h.y < ay - 1 || h.y > by + 1) continue;
+    const f = jam * (0.12 + h.r / 2000) + h.r, x = h.x + Math.sin(f) * 0.9, y = h.y + Math.cos(f * 0.7) * 0.6, kiri = Math.cos(f) < 0;
+    if (h.j === 'ikan' && Math.sin(f * 2.3) < 0.2) continue;
+    const s = Gambar.sosok(h.j), b = UKURAN_HEWAN[h.j];
+    k.save(); k.translate(x, y); k.scale(kiri ? b : -b, b); k.drawImage(s, -4 * u, -4 * u, 8 * u, 8 * u); k.restore();
+  }
+}
+
+/* ---------- Satu bingkai gambar ---------- */
+const lapisan = [];                 // lapisan tambahan: rumah, orang, tanda. Diisi berkas tampilan lain.
+function gambar(jam, dt) {
+  gerakkanKamera(dt);
+  pindai(false); segarkan(7);
+  k.setTransform(dpr, 0, 0, dpr, 0, 0);
+  k.fillStyle = '#1d5479'; k.fillRect(0, 0, lw, lt);
+  const s = kam.z * dpr;
+  k.setTransform(s, 0, 0, s, (lw / 2 - kam.x * kam.z) * dpr, (lt / 2 - kam.y * kam.z) * dpr);
+  k.imageSmoothingEnabled = s < PX;
+  k.drawImage(kanvasDunia, 0, 0, L, T);
+  k.imageSmoothingEnabled = false;
+  gambarRiak(jam);
+  kumpulkanHewan(); gambarHewan(jam);
+  for (const f of lapisan) f(k, jam, dt);
+}
+function gambarRiak(jam) {
+  if (kam.z < 5) return;
+  const [ax, ay] = keDunia(0, 0), [bx, by] = keDunia(lw, lt), u = 1 / PX; k.fillStyle = 'rgba(214,241,240,.55)';
+  for (let y = Math.max(0, ay | 0); y < Math.min(T, by); y++) for (let x = Math.max(0, ax | 0); x < Math.min(L, bx); x++) {
+    const r = hb(x * 5, y * 9); if (r > 26 || dunia.dasar[y * L + x] || dunia.turunan.jDarat[y * L + x] < 2) continue;
+    const f = Math.sin(jam * 0.9 + r); if (f > 0.4) { k.fillRect(x + (r & 7) * u, y + 0.5, 3 * u, u); if (f > 0.8) k.fillRect(x + (r & 7) * u + 3 * u, y + 0.5 - u, 2 * u, u); }
+  }
+}
+return { PX, pasang, pindai, segarkan, gambar, ukur, kam, keLayar, keDunia, perbesar, rapikan, lihat, batalLihat, lapisan, layar, hb,
+  ukuran: () => ({ lw, lt, dpr }) };
+})();
+
+/* =====================================================================
+   ANTARMUKA: tombol, kuas, dan alur permainan.
+   ===================================================================== */
+const UI = (() => {
+'use strict';
+const { ikon } = Gambar;
+const $ = s => document.querySelector(s);
+function el(tag, sifat, ...isi) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(sifat || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'kelas') e.className = v;
+    else if (k === 'gaya') e.style.cssText = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of isi.flat(3)) if (c != null && c !== false) e.append(c);
+  return e;
+}
+const main = { w: null, alat: 'daratan', kuas: 2, modal: 'lukis', tempat: null, iklimBuka: false, urung: [] };
+const atas = $('#atas'), bawah = $('#bawah');
+const benihBaru = () => (Math.random() * 2147483647) | 0;
+
+/* ---------- Pesan singkat ---------- */
+let pesanSelesai = 0; const pesanEl = el('div', { id: 'pesan', role: 'status', hidden: true });
+function pesan(teks, lama = 3200) { pesanEl.textContent = teks; pesanEl.hidden = false; clearTimeout(pesanSelesai); pesanSelesai = setTimeout(() => { pesanEl.hidden = true; }, lama); }
+
+/* ---------- Tahap mencipta ---------- */
+const ALAT = [['daratan', 'Daratan'], ['laut', 'Laut'], ['gunung', 'Gunung'], ['sungai', 'Sungai'], ['hutan', 'Hutan'], ['geser', 'Geser']];
+const kataSuhu = v => v < 20 ? 'Beku' : v < 40 ? 'Dingin' : v < 65 ? 'Sedang' : v < 82 ? 'Hangat' : 'Panas';
+const kataHujan = v => v < 20 ? 'Gersang' : v < 42 ? 'Kering' : v < 68 ? 'Cukup' : v < 85 ? 'Basah' : 'Banjir';
+function simpanUrung() {
+  const w = main.w; main.urung.push({ dasar: w.dasar.slice(), sungai: w.sungai.slice(), hutanLukis: w.hutanLukis.slice(), hutan: w.hutan.slice(), semak: w.semak.slice() });
+  if (main.urung.length > 14) main.urung.shift();
+}
+function pakaiUrung(diam) {
+  const u = main.urung.pop(); if (!u) { if (!diam) pesan('Belum ada yang bisa diurungkan.'); return; }
+  for (const n in u) main.w[n].set(u[n]); Sim.hitungTurunan(main.w); Peta.pindai(true);
+}
+function gambarAtasCipta() {
+  atas.replaceChildren(el('div', { id: 'papan' }, Gambar.judul('DUNIA MINI', 2.5), el('div', { kelas: 'ket' }, main.modal === 'lukis' ? 'Bentuk alamnya. Setelah manusia muncul, alam terkunci.' : 'Ketuk daratan tempat manusia pertama akan muncul.')));
+}
+function gambarBawahCipta() {
+  const w = main.w;
+  if (main.modal === 'tempat') {
+    const n = main.tempat ? Sim.nilaiTempat(w, main.tempat.x, main.tempat.y) : null;
+    bawah.replaceChildren(pesanEl, el('div', { kelas: 'bilah' },
+      el('div', { gaya: 'text-align:center;min-height:24px;padding:2px 6px' }, n ? n.kata : 'Dekat sungai dan tanah subur biasanya lebih aman.'),
+      el('div', { kelas: 'baris' },
+        el('button', { onclick: () => { main.modal = 'lukis'; main.tempat = null; segarkan(); } }, 'Kembali melukis'),
+        el('button', { kelas: 'utama', disabled: !(n && n.boleh), onclick: lepaskan }, 'Lepaskan 20 manusia'))));
+    return;
+  }
+  const penggeser = (nama, nilai, kata, lintas, ubah) => {
+    const o = el('output', null, kata(nilai));
+    return el('label', { kelas: 'geser' }, el('span', null, nama), el('input', { type: 'range', min: 0, max: 100, value: nilai, gaya: '--lintas:' + lintas, oninput: e => { const v = +e.target.value; o.textContent = kata(v); ubah(v); } }), o);
+  };
+  const bagian = [];
+  if (main.iklimBuka) bagian.push(
+    penggeser('Suhu', w.suhu, kataSuhu, 'linear-gradient(90deg,#dce9ee,#7fbf52 50%,#f2c14e 75%,#d94a3a)', v => { Sim.aturIklim(w, v, w.hujan); }),
+    penggeser('Curah hujan', w.hujan, kataHujan, 'linear-gradient(90deg,#e3c47c,#7fbf52 55%,#2f7fb0)', v => { Sim.aturIklim(w, w.suhu, v); }));
+  bagian.push(el('div', { kelas: 'baris' }, ALAT.map(([k, n]) => el('button', { kelas: 'alat', 'aria-pressed': main.alat === k, onclick: () => { main.alat = k; segarkan(); } }, ikon(k, 24), n))));
+  bagian.push(el('div', { kelas: 'baris' },
+    el('button', { kelas: 'alat', 'aria-label': 'Ukuran kuas ' + (main.kuas * 2 + 1) + ' petak', onclick: () => { main.kuas = { 0: 1, 1: 2, 2: 4, 4: 7, 7: 0 }[main.kuas]; segarkan(); } }, titikKuas(), 'Kuas'),
+    el('button', { kelas: 'alat', 'aria-pressed': main.iklimBuka, onclick: () => { main.iklimBuka = !main.iklimBuka; segarkan(); } }, ikon('iklim'), 'Iklim'),
+    el('button', { kelas: 'alat', onclick: () => pakaiUrung() }, ikon('urung'), 'Urung'),
+    el('button', { kelas: 'alat', onclick: () => { simpanUrung(); Sim.buatAlamAcak(w); Peta.pindai(true); } }, ikon('acak'), 'Acak'),
+    el('button', { kelas: 'alat', onclick: () => { simpanUrung(); Sim.kosongkan(w); Peta.pindai(true); } }, ikon('kosong'), 'Hapus')));
+  bagian.push(el('button', { kelas: 'utama', onclick: () => { main.modal = 'tempat'; main.tempat = null; segarkan(); } }, 'Pilih tempat manusia pertama'));
+  bawah.replaceChildren(pesanEl, el('div', { kelas: 'bilah' }, bagian));
+}
+function titikKuas() {
+  const d = main.kuas * 2 + 1, c = Gambar.kanvas(15, 15), g = c.getContext('2d'); g.fillStyle = '#f6ecd9';
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) { const a = x - 7, b = y - 7, r = main.kuas; if (a * a + b * b <= r * r + r * 0.6) g.fillRect(x, y, 1, 1); }
+  c.style.cssText = 'width:24px;height:24px;image-rendering:pixelated'; c.title = d + ' petak'; return c;
+}
+function lepaskan() { pesan('Manusia belum bisa dilepas pada langkah ini.'); }
+
+function segarkan() {
+  gambarAtasCipta(); gambarBawahCipta();
+  Peta.layar.classList.toggle('lukis', main.modal === 'lukis' && main.alat !== 'geser');
+}
+
+/* ---------- Sentuhan ---------- */
+const jari = new Map(); let goresan = null, cubit = null, seret = null;
+const petakDi = e => { const [x, y] = Peta.keDunia(e.clientX, e.clientY); return { x: Math.floor(x), y: Math.floor(y) }; };
+function ketuk(e) {
+  const p = petakDi(e);
+  if (main.w.fase === 'cipta' && main.modal === 'tempat') { main.tempat = p; segarkan(); }
+}
+Peta.layar.addEventListener('pointerdown', e => {
+  Peta.layar.setPointerCapture(e.pointerId); Peta.batalLihat();
+  jari.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (jari.size === 2) {
+    // Jari kedua datang: goresan yang baru saja dimulai dibatalkan, lalu mulai menggeser.
+    if (goresan) { if (performance.now() - goresan.mulai < 220) pakaiUrung(true); goresan = null; }
+    seret = null; cubit = ukurCubit(); return;
+  }
+  if (jari.size > 2) return;
+  const melukis = main.w.fase === 'cipta' && main.modal === 'lukis' && main.alat !== 'geser' && e.button === 0;
+  if (melukis) { simpanUrung(); const p = petakDi(e); goresan = { x: p.x, y: p.y, mulai: performance.now() }; oles(p, p); }
+  else seret = { x: e.clientX, y: e.clientY, jauh: 0 };
+});
+Peta.layar.addEventListener('pointermove', e => {
+  const j = jari.get(e.pointerId); if (!j) return;
+  const dx = e.clientX - j.x, dy = e.clientY - j.y; j.x = e.clientX; j.y = e.clientY;
+  if (jari.size === 2 && cubit) {
+    const c = ukurCubit(); Peta.kam.x -= (c.x - cubit.x) / Peta.kam.z; Peta.kam.y -= (c.y - cubit.y) / Peta.kam.z;
+    Peta.perbesar(c.d / cubit.d, c.x, c.y); cubit = c; return;
+  }
+  if (goresan) { const p = petakDi(e); if (p.x !== goresan.x || p.y !== goresan.y) { oles(goresan, p); goresan.x = p.x; goresan.y = p.y; } return; }
+  if (seret) { seret.jauh += Math.abs(dx) + Math.abs(dy); if (seret.jauh > 8) { Peta.kam.x -= dx / Peta.kam.z; Peta.kam.y -= dy / Peta.kam.z; Peta.rapikan(); } }
+});
+function lepas(e) {
+  if (!jari.has(e.pointerId)) return; jari.delete(e.pointerId);
+  if (seret && seret.jauh <= 8 && e.type === 'pointerup') ketuk(e);
+  if (jari.size === 0) { goresan = null; seret = null; cubit = null; }
+  else if (jari.size === 1) { cubit = null; const j = [...jari.values()][0]; seret = { x: j.x, y: j.y, jauh: 99 }; }
+}
+Peta.layar.addEventListener('pointerup', lepas); Peta.layar.addEventListener('pointercancel', lepas);
+Peta.layar.addEventListener('contextmenu', e => e.preventDefault());
+Peta.layar.addEventListener('wheel', e => { e.preventDefault(); Peta.batalLihat(); Peta.perbesar(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+function ukurCubit() { const [a, b] = [...jari.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; }
+let turunanKotor = false;
+function oles(a, b) { if (Sim.lukis(main.w, main.alat, a.x, a.y, b.x, b.y, main.kuas)) turunanKotor = true; }
+
+/* ---------- Putaran utama ---------- */
+let lalu = 0, sisaAlam = 0;
+function putaran(t) {
+  const dt = Math.min(0.1, (t - lalu) / 1000 || 0); lalu = t;
+  if (turunanKotor) { Sim.hitungTurunan(main.w); Peta.pindai(true); turunanKotor = false; }
+  if (main.w.fase === 'cipta') { sisaAlam += dt * 8; while (sisaAlam >= 1) { Sim.langkahAlam(main.w); sisaAlam--; } }
+  Peta.gambar(t / 1000, dt);
+  requestAnimationFrame(putaran);
+}
+Peta.lapisan.push((k, jam) => {
+  if (main.w.fase !== 'cipta' || !main.tempat) return;
+  const { x, y } = main.tempat, u = 1 / 8, naik = Math.abs(Math.sin(jam * 3)) * 3 * u;
+  k.strokeStyle = '#74e3d5'; k.lineWidth = u * 1.5; k.strokeRect(x - 0.5, y - 0.5, 2, 2);
+  k.drawImage(Gambar.sosok('orang'), x - 0.5, y - 1.2 - naik, 2, 2);
+});
+
+function mulaiCipta() {
+  main.w = Sim.buatDunia(benihBaru()); Sim.buatAlamAcak(main.w);
+  main.modal = 'lukis'; main.tempat = null; main.urung.length = 0;
+  Peta.pasang(main.w); segarkan();
+}
+window.addEventListener('resize', Peta.ukur);
+Peta.ukur(); Peta.kam.z = Math.max(Peta.kam.zMin, Math.min(innerWidth, innerHeight) / Sim.L * 1.15);
+mulaiCipta(); requestAnimationFrame(putaran);
+return { main, pesan, segarkan };
+})();
+</script>
+</body>
+</html>
