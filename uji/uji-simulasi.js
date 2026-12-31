@@ -63,10 +63,28 @@ const TUGAS = {
     }
     const h = {}; for (const e of w.kejadian) h[e.j] = (h[e.j] || 0) + 1; return { ...n, langgar, hidup: w.fase === 'hidup', tanpaSebab: w.tanpaSebab, sama: Sim.sidik(Sim.bongkar(structuredClone(Sim.kemas(w)))) === Sim.sidik(w), ajaran: h.ajaran || 0, melenceng: h.melenceng || 0, aliran: h.aliran || 0, altar: h.altar || 0, keraguan: h.keraguan || 0, kehilangan: h.kehilangan || 0, pertanda: h.pertanda || 0, tafsir: h.tafsir || 0, terkabul: w.doaTerkabul, sepi: w.doaSepi };
   },
+  // Fase 4: peradaban berjalan sendiri sampai jauh setelah zaman besi.
+  peradaban({ benih }) {
+    const w = maju(duniaBaru(benih), 5000), h = {}; let salah = 0; for (const e of w.kejadian) { h[e.j] = (h[e.j] || 0) + 1; if (e.j === 'tambang' && w.dasar[Sim.idx(e.x, e.y)] !== 2) salah++; if (e.j !== 'dunia' && !e.s.length) salah++; }
+    for (const p of w.persekutuan) if (!w.desa.has(p.a) || !w.desa.has(p.b)) salah++; for (const j of w.jalur.values()) if (!w.desa.has(j.a) && !w.desa.has(j.b)) salah++; for (const d of w.desa.values()) if (![d.lumbung, d.bijih, d.harta, d.rusak, d.perkakas].every(v => Number.isFinite(v) && v >= 0)) salah++;
+    return { h, salah, hidup: w.fase === 'hidup', orang: w.orang.size, besi: w.temuPertama[6] ? Math.round(Sim.kejadian(w, w.temuPertama[6]).t / 4) : 0, temu: w.temuPertama.filter(Boolean).length, tanpaSebab: w.tanpaSebab };
+  },
+  // Ilmu yang tinggal di satu kepala hilang bersamanya, lalu bisa hidup lagi kalau sempat ditulis.
+  ilmu({ benih }) {
+    const w = maju(duniaBaru(benih), 260), bit = 32, d = [...w.desa.values()].sort((a, b) => Sim.kelDesa(b.id).warga.length - Sim.kelDesa(a.id).warga.length)[0], warga = Sim.kelDesa(d.id).warga.filter(p => !p.wafat && Sim.umur(w, p) > 18), p = warga[0];
+    for (const q of w.orang.values()) q.tahu &= ~bit; p.tahu |= bit; w.temuPertama[5] = w.evManusia; d.pustaka |= bit; for (const q of warga.slice(1)) { q.tahu |= 1 | 2 | 4 | 16 | 256; q.sifat[3] = 95; } p.sehat = -99; Sim.langkah(w);
+    const hilang = w.kejadian.some(e => e.j === 'ilmuHilang') && !!(w.hilang & bit); maju(w, 30); return { hilang, kembali: w.kejadian.some(e => e.j === 'ilmuKembali') && !(w.hilang & bit) && Sim.orangTahu(w, 5) };
+  },
+  // Dua pulau terpisah laut: hanya perahu layar yang bisa menyeberangkan orang.
+  pulau({ benih }) {
+    const w = Sim.buatDunia(benih); Sim.kosongkan(w); Sim.lukis(w, 'daratan', 40, 34, 40, 94, 22); Sim.lukis(w, 'daratan', 100, 40, 100, 88, 13); Sim.lukis(w, 'gunung', 34, 40, 34, 56, 3); Sim.lukis(w, 'sungai', 40, 60, 62, 60, 0); Sim.hitungTurunan(w); for (let i = 0; i < 160; i++) Sim.langkahAlam(w);
+    Sim.lepaskanManusia(w, 46, 64); maju(w, 420); const asal = w.turunan.benua[Sim.idx(46, 64)], diSeberang = () => [...w.desa.values()].filter(d => d.benua !== asal).length, sebelum = diSeberang();
+    for (let i = 0; i < 500 * 4; i++) { if (i % 80 === 0) for (const p of w.orang.values()) if (Sim.umur(w, p) > 15) p.tahu |= 1 | 2 | 4 | 16 | 32 | 64 | 512; Sim.langkah(w); } return { sebelum, sesudah: diSeberang(), jelajah: w.kejadian.filter(e => e.j === 'jelajah').length, karam: w.kejadian.filter(e => e.j === 'kapalKaram').length };
+  },
   // Simpanan Fase 1 (versi 1) harus tetap bisa dimuat dan dilanjutkan.
   versiLama({ benih }) {
-    const s = structuredClone(Sim.kemas(maju(duniaBaru(benih), 300))); s.versi = 1; for (const k of ['favorit', 'aliran', 'idAliran', 'bekasPilihan', 'langitDiam', 'warisanGaib', 'pertanda', 'kometBerikut', 'kemarauDepan', 'banjirDepan']) delete s[k]; for (const k of ['kerja', 'mahir', 'warisan', 'iman', 'aliran']) delete s.arsip[k];
-    for (const p of s.orang.values()) for (const k of ['kerja', 'mahir', 'alasanKerja', 'iman', 'aliran', 'doa', 'gKuat', 'mimpi']) delete p[k]; for (const d of s.desa.values()) for (const k of ['perkakas', 'obat', 'jaga', 'rata', 'sumber', 'gantung', 'altar', 'siaga', 'senjata']) delete d[k];
+    const s = structuredClone(Sim.kemas(maju(duniaBaru(benih), 300))); s.versi = 1; for (const k of ['favorit', 'aliran', 'idAliran', 'bekasPilihan', 'langitDiam', 'warisanGaib', 'pertanda', 'kometBerikut', 'kemarauDepan', 'banjirDepan', 'rusak', 'digali', 'jalur', 'persekutuan', 'wabah', 'hilang', 'evHilang']) delete s[k]; s.arsip.tahu = Uint8Array.from(s.arsip.tahu); s.temuPertama.length = 7; for (const t of s.titipan.values()) { t.evTahu.length = 7; t.tradisi.length = 7; delete t.kebiasaan; delete t.hukum; } for (const k of ['kerja', 'mahir', 'warisan', 'iman', 'aliran']) delete s.arsip[k];
+    for (const p of s.orang.values()) for (const k of ['kerja', 'mahir', 'alasanKerja', 'iman', 'aliran', 'doa', 'gKuat', 'mimpi', 'wabah', 'kebal']) delete p[k]; for (const d of s.desa.values()) for (const k of ['perkakas', 'obat', 'jaga', 'rata', 'sumber', 'gantung', 'altar', 'siaga', 'senjata', 'bijih', 'harta', 'tambang', 'hukum', 'kasus', 'kebiasaan', 'pustaka', 'jLaut', 'pernahHukum']) delete d[k]; for (const d of s.desa.values()) for (const k of ['evTahu', 'tradisi', 'siap', 'matang']) d[k].length = 7;
     const w = Sim.bongkar(s); if (!w) return { ok: false }; const n = w.orang.size; maju(w, 100); let rusak = 0; for (const p of w.orang.values()) if (!Number.isFinite(p.sehat + p.lapar + p.mahir + p.bekal + p.iman)) rusak++; for (const d of w.desa.values()) if (!Number.isFinite(d.lumbung + d.perkakas + d.obat + d.jaga + d.rata + d.gantung + d.senjata)) rusak++;
     return { ok: w.versi === CONFIG.versi && n > 20 && w.orang.size > 20 && !rusak && [...w.orang.values()].some(p => p.kerja) };
   },
@@ -91,7 +109,7 @@ else (async () => {
     for (let i = 0; i < jumlah; i++) { const p = new Worker(__filename); const beri = () => { if (n < daftar.length) { p.kini = n; p.postMessage(daftar[n++]); } else p.terminate(); }; p.on('message', h => { hasil[p.kini] = h; if (++k === daftar.length) { p.terminate(); selesai(hasil); } else beri(); }); p.on('error', gagal); beri(); }
   });
   let gagal = 0; const cek = (ok, teks) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + teks); if (!ok) gagal++; };
-  const pilih = (process.argv[2] || 'tahan,sama,manusia,percaya,anugerah').split(',');
+  const pilih = (process.argv[2] || 'tahan,sama,manusia,percaya,peradaban,anugerah').split(',');
 
   if (pilih.includes('tahan')) {
     const d = []; for (let i = 1; i <= 16; i++) d.push({ jenisTugas: 'tahan', benih: 100 + i }); for (const iklim of [[40, 45], [75, 50], [55, 80], [35, 60]]) for (let i = 1; i <= 2; i++) d.push({ jenisTugas: 'tahan', benih: 200 + i, iklim });
@@ -117,6 +135,12 @@ else (async () => {
     cek(h.every(x => !x.langgar), 'Tidak pernah ada dua orang pilihan, juga setelah ditolak, dicabut, atau diturunkan'); cek(J('tolak') > 0 && J('cabut') > 0 && J('warisan') > 0, 'Anugerah pernah diterima ' + J('terima') + ', ditolak ' + J('tolak') + ', dicabut ' + J('cabut') + ', dan turun ke anak ' + J('warisan') + ' kali');
     cek(h.every(x => x.hidup && !x.tanpaSebab && x.sama), 'Dunia bertahan, semua kejadian kepercayaan punya sebab, dan simpanannya utuh'); cek(h.every(x => x.ajaran > 0 && x.melenceng > 0) && J('aliran') > 0, 'Ajaran lahir (' + semua('ajaran') + '), melenceng (' + semua('melenceng') + '), dan pecah menjadi aliran (' + semua('aliran') + ')');
     cek(J('altar') > 0 && J('keraguan') > 0 && J('kehilangan') > 0, 'Pemujaan ' + J('altar') + ', keraguan ' + J('keraguan') + ', dan desa yang terlalu bergantung ' + J('kehilangan') + ' kejadian'); cek(h.every(x => x.terkabul > 100 && x.sepi > 100), 'Sebagian doa terjawab dan sebagian tidak (' + J('terkabul') + ' lawan ' + J('sepi') + ')'); cek(h.every(x => x.pertanda > 10 && x.tafsir > 10), 'Pertanda langit muncul sendiri dan ditafsirkan berbeda-beda (' + J('pertanda') + ' pertanda, ' + J('tafsir') + ' tafsir)');
+  }
+  if (pilih.includes('peradaban')) {
+    const [a, b, c, d, i1, i2, p1, p2] = await antre([...[21, 22, 23, 24].map(benih => ({ jenisTugas: 'peradaban', benih })), ...[31, 32].map(benih => ({ jenisTugas: 'ilmu', benih })), ...[41, 42].map(benih => ({ jenisTugas: 'pulau', benih }))]), h = [a, b, c, d], n = k => h.reduce((t, x) => t + (x.h[k] || 0), 0), tiap = k => h.every(x => x.h[k] > 0);
+    cek(h.every(x => x.hidup && !x.salah && !x.tanpaSebab), 'Empat dunia bertahan 5.000 tahun tanpa keadaan yang rusak'); const besi = h.map(x => x.besi).filter(Boolean); cek(besi.length > 1 && besi.every(x => x > 2600), 'Zaman besi tercapai di tahun ' + h.map(x => x.besi || 'belum').join(', ') + ', dan penemuannya ' + h.map(x => x.temu).join(', ') + ' dari ' + Sim.PENEMUAN.length);
+    cek(['tambang', 'wabah', 'alamRusak', 'dagang', 'sekutu', 'hukum', 'budaya'].every(tiap), 'Tambang ' + n('tambang') + ', wabah ' + n('wabah') + ', tanah rusak ' + n('alamRusak') + ', jalur dagang ' + n('dagang') + ', persekutuan ' + n('sekutu') + ', hukum ' + n('hukum') + ', kebiasaan ' + n('budaya') + ' kejadian'); cek(n('wabahUsai') > 0 && n('wabah') - n('wabahUsai') < 5, 'Setiap wabah akhirnya berakhir');
+    cek(i1.hilang && i2.hilang, 'Ilmu hilang saat orang terakhir yang tahu meninggal'); cek(i1.kembali && i2.kembali, 'Ilmu yang sempat ditulis bisa dihidupkan kembali'); cek(!p1.sebelum && !p2.sebelum && p1.sesudah + p2.sesudah > 0, 'Pulau seberang baru dihuni setelah ada perahu layar (' + p1.jelajah + ' dan ' + p2.jelajah + ' pelayaran, ' + (p1.karam + p2.karam) + ' kapal karam)');
   }
   if (pilih.includes('anugerah')) {
     const [BERANI, SERAKAH, TAAT, CERDAS, WELAS] = [0, 1, 2, 3, 4], N = 16;
